@@ -68,6 +68,9 @@ checked again before code relies on them.
     them. A production takes a key, so that the limit every keyless client
     shares can't stop it. Neither the spec nor deadlock-api.com's site says
     how a key that isn't a patron's is issued.
+  - A key goes in the `X-API-KEY` header or the `api_key` query parameter
+    (the spec's security schemes), and gives its requests a larger share
+    of the database's queue too.
   - `live/url` spectated a private bot lobby's match.
   <!-- LTeX: rules-=EN_A_VS_AN -->
 - **The broadcast, parsed:** `GET /v1/matches/demo/live/query` parses the
@@ -76,7 +79,11 @@ checked again before code relies on them.
   for each row, as a JSON object, `status` events while the relay spins up,
   an `end` event as the broadcast ends, and an `error` event for a failure.
   - It takes `match_id`, which spectates under `live/url`'s limits, or
-    `broadcast_url`, which doesn't.
+    `broadcast_url`, which doesn't. So 30rock spectates a match once: it
+    calls `live/url` for the `broadcast_url`, and gives every query that,
+    never `match_id`, so that its several queries, and each query it opens
+    again after a stream closes, spend no spectate. One spectate a match
+    fits in the 6 an hour that an IP gets without a key.
   - Its tables are the broadcast's entities and events, which
     `GET /v1/matches/demo/schema` lists: 934 entity tables and 67 event
     tables in the schema of match 153861898. Every row has a `tick`.
