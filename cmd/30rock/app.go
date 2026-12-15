@@ -9,7 +9,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/regulad/30rock/internal/annotate"
+	"github.com/regulad/30rock/internal/deadlock"
 	"github.com/regulad/30rock/internal/diagnostics"
+	"github.com/regulad/30rock/internal/pipe"
 	"github.com/regulad/30rock/internal/settings"
 	"github.com/regulad/30rock/internal/vmix"
 	"github.com/tailscale/walk"
@@ -35,14 +38,22 @@ type app struct {
 	tray        *walk.NotifyIcon
 	icons       map[health]*walk.Icon
 	matchEdit   *walk.LineEdit
-	statusLabel *walk.Label
+	statusLabel *walk.TextLabel
 	vmixLabel   *walk.TextLabel
 
+	pipe   *pipe.Reader
+	client *deadlock.Client
+
 	// Only the UI thread touches these. logged is what the log last said of how vMix is, nil
-	// until it has said.
-	shown  health
-	match  uint64
-	logged *wellness
+	// until it has said. annotator follows the match, with its run's usage statistic, and
+	// broadcasts keeps each match's broadcast's URL that spectating gave, so that following a
+	// match again spectates it no more.
+	shown      health
+	match      uint64
+	logged     *wellness
+	annotator  *annotate.Annotator
+	usage      *diagnostics.Transaction
+	broadcasts map[uint64]string
 
 	// mu guards what the goroutine that asks vMix writes.
 	mu   sync.Mutex
@@ -59,7 +70,7 @@ func runApp(show, quit windows.Handle, run *diagnostics.Transaction) error {
 	if err != nil {
 		return err
 	}
-	a := &app{match: s.MatchID}
+	a := &app{match: s.MatchID, client: deadlock.New(title + "/" + version()), broadcasts: map[uint64]string{}}
 	if err := a.createIcons(); err != nil {
 		return err
 	}
@@ -73,6 +84,8 @@ func runApp(show, quit windows.Handle, run *diagnostics.Transaction) error {
 		return err
 	}
 	defer a.tray.Dispose()
+	a.pipe = pipe.Start()
+	defer a.pipe.Stop()
 
 	go func() {
 		defer diagnostics.Recover("waiting on the named events", nil)
@@ -98,6 +111,7 @@ func runApp(show, quit windows.Handle, run *diagnostics.Transaction) error {
 	if a.match == 0 {
 		a.showWindow()
 	}
+	a.follow()
 	a.refresh()
 	slog.Info("started", "match_set", a.match != 0, "window_shown", a.mw.Visible())
 	run.Set("outcome", "started")
@@ -105,7 +119,58 @@ func runApp(show, quit windows.Handle, run *diagnostics.Transaction) error {
 	run.Set("window_shown", a.mw.Visible())
 	run.End(diagnostics.OK)
 	application.Run()
+	a.stopFollowing()
 	return nil
+}
+
+// follow starts following the match, after stopping following any. Each run of the annotator is
+// one of the usage statistics (AGENTS.md, "Diagnostics"), which stopFollowing ends.
+func (a *app) follow() {
+	a.stopFollowing()
+	if a.match == 0 {
+		return
+	}
+	a.usage = diagnostics.Begin("follow", "match.follow")
+	a.usage.Set("broadcast.known", a.broadcasts[a.match] != "")
+	a.annotator = annotate.Start(a.match, a.broadcasts[a.match], a.client, a.pipe)
+	slog.Info("following the match", "broadcast_known", a.broadcasts[a.match] != "")
+}
+
+// stopFollowing stops the annotator, if one runs, and ends its usage statistic with what it
+// counted, as srtrelay-sync-frontend's endUsage ends its sources'.
+func (a *app) stopFollowing() {
+	if a.annotator == nil {
+		return
+	}
+	u := a.annotator.Stop()
+	if b := a.annotator.Broadcast(); b != "" {
+		a.broadcasts[a.annotator.Match()] = b
+	}
+	a.annotator = nil
+	t := a.usage
+	a.usage = nil
+	t.Set("spectated", u.Spectated)
+	t.Set("spectate_failures", u.SpectateFailures)
+	t.Set("broadcast.ended", u.Ended)
+	t.Set("broadcast.tps", u.TPS)
+	t.Set("sync.answers", u.Syncs)
+	t.Set("query.opens", u.Opens)
+	t.Set("query.rows", u.Rows)
+	_, slide := a.pipe.SlideAt(time.Now())
+	t.Set("pipe.slide", slide)
+	t.Set("events.annotated", u.Annotated)
+	t.Set("texts.written", u.Written)
+	t.Set("texts.write_failures", u.WriteFailures)
+	status := diagnostics.OK
+	switch {
+	case u.Panicked:
+		status = diagnostics.InternalError
+	case !u.Spectated:
+		status = diagnostics.FailedPrecondition
+	}
+	t.End(status)
+	slog.Info("stopped following the match", "annotated", u.Annotated, "written", u.Written,
+		"write_failures", u.WriteFailures, "ended", u.Ended)
 }
 
 // watch waits on the named events that a copy started later signals.
@@ -170,7 +235,9 @@ func (a *app) createWindow() error {
 			// lines is sized too short, and clipped. Its MinSize lets it wrap at the window's width:
 			// without one, walk keeps it as wide as its widest line.
 			TextLabel{MinSize: Size{Width: width}, Text: "Enter the ID of the Deadlock match that vMix's replays show, " +
-				"and press Start/Restart, which saves it. The line below says whether vMix's API is answering."},
+				"and press Start/Restart, which saves it and follows the match from its broadcast. 30rock writes " +
+				"in angles 2, 3 and 4 of the events you mark in Replay what the match did between their in and " +
+				"out points. The lines below say how following the match goes, and whether vMix's API is answering."},
 			Composite{
 				Layout: HBox{MarginsZero: true},
 				Children: []Widget{
@@ -178,13 +245,13 @@ func (a *app) createWindow() error {
 					LineEdit{AssignTo: &a.matchEdit, Text: matchText, CueBanner: "154493121",
 						MinSize: Size{Width: 160}, MaxSize: Size{Width: 160}},
 					PushButton{Text: "Start/Restart", OnClicked: a.restart},
-					Label{AssignTo: &a.statusLabel},
 					HSpacer{},
 				},
 			},
 			Composite{
 				Layout: Grid{Columns: 2, MarginsZero: true},
 				Children: []Widget{
+					Label{Text: "Match"}, TextLabel{AssignTo: &a.statusLabel, MinSize: Size{Width: 380}},
 					Label{Text: "vMix"}, TextLabel{AssignTo: &a.vmixLabel, MinSize: Size{Width: 380}},
 				},
 			},
@@ -255,6 +322,7 @@ func (a *app) endSession(lParam uintptr) {
 		"logoff", lParam&win.ENDSESSION_LOGOFF != 0,
 		"closeapp", lParam&win.ENDSESSION_CLOSEAPP != 0,
 		"critical", lParam&win.ENDSESSION_CRITICAL != 0)
+	a.stopFollowing()
 	diagnostics.Stop()
 	walk.App().Exit(0)
 }
@@ -288,7 +356,8 @@ func stackInOrder(c walk.Container) {
 	}
 }
 
-// restart saves the match the window shows as the one to follow.
+// restart saves the match the window shows as the one to follow, and follows it from the start
+// again.
 func (a *app) restart() {
 	text := strings.TrimSpace(a.matchEdit.Text())
 	var match uint64
@@ -307,6 +376,7 @@ func (a *app) restart() {
 	a.match = match
 	a.matchEdit.SetText(text)
 	slog.Info("set the match to follow", "match_set", match != 0)
+	a.follow()
 	a.refresh()
 }
 
@@ -317,18 +387,31 @@ func (a *app) refresh() {
 	a.mu.Unlock()
 	vmixText, vmixOK := vmixLine(v)
 	a.vmixLabel.SetText(vmixText)
-	line, h := summarize(a.match, vmixOK)
+	var f followStatus
+	if a.annotator != nil {
+		f.Status = a.annotator.Status()
+	}
+	_, f.slide = a.pipe.SlideAt(time.Now())
+	line, h := summarize(a.match, vmixOK, f)
 	a.statusLabel.SetText(line)
 	a.setHealth(h, line)
-	if now := (wellness{vmix: vmixOK, vmixAsked: v.asked}); a.logged == nil || *a.logged != now {
+	now := wellness{vmix: vmixOK, vmixAsked: v.asked, health: h, stage: f.Stage, slide: f.slide,
+		replay: f.ReplayErr == nil, writes: f.WriteErr == nil, lagging: f.Lagging}
+	if a.logged == nil || *a.logged != now {
 		a.logged = &now
-		slog.Info("status", "vmix_ok", vmixOK, "vmix_asked", v.asked)
+		slog.Info("status", "vmix_ok", vmixOK, "vmix_asked", v.asked, "health", int(h), "stage", int(f.Stage),
+			"slide", f.slide, "replay_ok", now.replay, "writes_ok", now.writes, "lagging", f.Lagging)
 	}
 }
 
-// wellness is whether vMix is well, and whether its API has been asked yet, which the log says
-// as it changes.
-type wellness struct{ vmix, vmixAsked bool }
+// wellness is how 30rock is, which the log says as it changes: whether vMix is well, and whether
+// its API has been asked yet, and how following the match goes.
+type wellness struct {
+	vmix, vmixAsked                bool
+	health                         health
+	stage                          annotate.Stage
+	slide, replay, writes, lagging bool
+}
 
 func (a *app) setHealth(h health, line string) {
 	a.tray.SetToolTip(title + ": " + line)

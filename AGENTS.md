@@ -110,6 +110,8 @@ checked again before code relies on them.
     once," after a client had opened 34 queries in 28 minutes, never more
     than 7 at a time, so a query the client closes seems to count for a
     while. An IP starts 20 queries a minute, and all clients together 100.
+    A 429 means the server as a whole is at its limit of live queries (the
+    spec, read again 2026-12-15).
   <!-- LTeX: rules#=EN_A_VS_AN -->
   - Given `broadcast_url`, a query starts at `/sync`'s `fragment`, 8
     fragments behind the live edge, and catches up. At the edge, it gave a
@@ -135,6 +137,27 @@ checked again before code relies on them.
     `m_hHeroPawn` 7061580 named pawn 76.
   - `BossKilledEvent`'s `gametime` is the server's time, the tick over
     `tps`, not the game clock.
+  - `CCitadelPlayerController` carries each player's running totals in
+    `m_PlayerDataGlobal__m_iHeroDamage`, the damage they dealt to heroes,
+    `m_PlayerDataGlobal__m_iPlayerKills` and
+    `m_PlayerDataGlobal__m_iPlayerAssists` (the schema of match 154701651,
+    read 2026-12-15), so what a player did over a span is their totals at
+    its end less those at its start. A query of the controllers gives about
+    a row a tick for each one, the spectators' included: 153,230 rows in
+    150 s of a public 64-tick match (154926665), whose last row trailed the
+    relay's clock by 3.2 s.
+  - `BossKilledEvent`'s `objective_team` is the team that lost the
+    objective: in match 154493121, every objective that a hero of team 2
+    killed said 3, and every one that a hero of team 3 killed said 2. A
+    neutral boss (`entity_killed_class` 8, twice in that match) said 4, and
+    goes to the team of its killer, `entity_killer`, a handle to the
+    killer's pawn.
+  - `CCitadelTeam`'s `m_szTeamname` names team 2 `Amber` and team 3
+    `Sapphire`, team 1 `Spectator`, team 4 `NEUTRAL` and team 0
+    `Unassigned`: `SELECT tick, entity_index, "m_iTeamNum", "m_szTeamname",
+    "m_iScore" FROM CCitadelTeam`, over public match 154918978. A
+    spectator's controller has `m_iTeamNum` 1, and a `m_hHeroPawn` whose low
+    14 bits are all set, which names no entity.
 - **After a match:** `POST /v1/matches/demo/query` runs up to 16 SQL
   queries over a finished match's demo as a job, taking about 13 s and up
   to a minute, whose results are Parquet or NDJSON files.
@@ -234,25 +257,59 @@ checked again before code relies on them.
      out points.
   3. The principal player, as `A_<name>` for Amber (the Hidden King) or
      `S_<name>` for Sapphire (the Archmother).
-  4. Where the event falls on the game clock.
-- **The principal player is whoever dealt the most damage** between the
-  in and out points, as Parker decided. Where one team took more
+  4. Where the event falls on the game clock: the clock at the in point and
+     at the out point, each cut to its whole second, as `12:31-12:45`, and
+     `-0:12` before the clock starts.
+- **The principal player is whoever dealt the most damage to heroes**
+  between the in and out points, as Parker decided: the most
+  `m_iHeroDamage` (Deadlock's match state, above). Where one team took more
   objectives than the other in that span, only that team's players count.
+  A tie goes to the most kills, then the most assists, then the name. Where
+  no player counted dealt any, angles 2 and 3 read `-`, as an angle vMix
+  never set does, and angle 4 still reads the clock (`internal/match`).
   30rock doesn't know whom an observer's feed shows, since it doesn't
   pair the observers' own data with their video. So a clip of an objective
   names a player of the team that took it, rather than whomever an observer
   happened to follow. `README.md` says so for the operator, as Parker asked.
 - **An event's moment in the match** comes through three clocks:
-  - The event's in and out points are this computer's time of day when
-    Replay recorded those frames (vMix's Replay API page, below), a clock
-    that srtrelay-sync-frontend keeps accurate.
+  - The event's in and out points are positions on Replay's recording
+    timeline, which is this computer's time of day when Replay recorded
+    those frames (vMix's Replay API page, below), a clock that
+    srtrelay-sync-frontend keeps accurate. They have no date, so 30rock
+    dates the out point by Replay's `nowTimecode` (below), on or before it,
+    and the in point on or before the out point, which carries an event over
+    midnight (`vmix.At`).
   - srtrelay-sync-frontend's pipe gives, with this computer's time, the
     clock slide: how long before then the frames it's handing vMix were
-    rendered. vMix shows them later still, by its input's SRT latency and
-    decoding (its AGENTS.md, "What else it feeds").
+    rendered. `internal/pipe` keeps each change of the slide, so a point
+    takes the slide in effect when Replay recorded it. vMix shows the frames
+    later still, by its input's SRT latency and decoding (its AGENTS.md,
+    "What else it feeds").
   - The observers that a custom match adds see the match live, as its
-    players do, as Parker said, so a frame of an observer's feed rendered at
-    `t` shows the tick `n` whose `t_real(n)` is `t` (Three clocks, above).
+    players do, as Parker said. So a frame of an observer's feed rendered at
+    `t` shows the tick `n` whose `t_real(n)` is `t` (Three clocks, above),
+    with `D` taken as 30 s (`match.TVDelay`).
+- **A pitfall: 30rock leaves out vMix's own latency,** its input's SRT
+  latency and decoding, which it doesn't measure, so a span it reads starts
+  and ends that much later in the match than the frames show.
+- **An event is annotated once the broadcast's rows cover its out point,**
+  about half a minute after it: `D`, the live query's lag behind the relay
+  (3.2 s for the controllers' rows, above), and the slide. A pass every 2 s
+  (`internal/annotate`) reads Replay's events, computes each covered
+  event's texts again from the rows, and writes an angle only where Replay
+  shows other text there. So the texts follow a change of an event's
+  points, and an operator's change to angle 2, 3 or 4 is written over. The
+  rows cover a span from the latest of the controllers' and the rules' first
+  ticks to the controllers' last, since the rules' rows come only as the
+  clock changes (`match.Covered`).
+- **30rock leaves alone the events Replay had at its first read of them**
+  (`existing`, in `internal/annotate`): an event's in and out points have no
+  date, so in a session kept across days, an event of an earlier day's at
+  the same time of day would take this match's texts. They're known by
+  their ID and points, so a session opened later, whose events are new,
+  is annotated. A query's rows start about a minute before following
+  starts (`D` and the 8 fragments it starts behind), so few events marked
+  before that are lost.
 - **vMix's Replay API**
   (<https://www.vmix.com/help30/ReplayAPI.html>, read 2026-12-15):
   `http://127.0.0.1:8088/ReplayEventsAPI/` lists the session's events, in
@@ -261,12 +318,41 @@ checked again before code relies on them.
   shortened (`2` for `0002`), though many functions take it with its
   zeros; and a `description` and a `selectedAngles` for each camera the
   session uses, so the list holds an angle's text only where the session
-  has that many cameras.
+  has that many cameras. An angle that was never set reads `-`. vMix
+  30.0.0.38 serves it as `text/xml; charset=utf-8`, with no XML declaration,
+  in UTF-8, which Go's `encoding/xml` reads as it is, letters outside ASCII
+  included (`replay-text.ps1`).
+  - `http://127.0.0.1:8088/ReplayAPI/` gives `nowTimecode`, "the last
+    available frame," as a date and time of day with no zone
+    (`2026-12-02T00:48:12.478`). In vMix 30.0.0.38, an event's out point
+    was `nowTimecode` as it was marked, and its in point that less the
+    seconds asked for, to 0.02 s; and `nowTimecode` trailed this computer's
+    clock by 0.02 to 3.23 s, in bursts, with a median of 0.78 to 1.18 s.
 - **`ReplaySetEventTextCameraByID` sets an angle's text,** "the text of the
   specified angle (1-4)," whose value is `ID,Camera,Text`, as in
   `001,3,angle3text` (vMix's Shortcut Function Reference,
   <https://www.vmix.com/help30/ShortcutFunctionReference.html>, read
-  2026-12-15). No function sets an event's other metadata.
+  2026-12-15). No function sets an event's other metadata. In vMix
+  30.0.0.38 (`vmix.SetEventText`):
+  - The function reads the ID as a number, so 30rock sends it in decimal,
+    as the list gives it: the zeros an ID has on screen differ between
+    sessions, 3 digits in a new one and 4 in another.
+  - Only the first two commas split the value, so `5,2,a,b,c` sets `a,b,c`,
+    and a text keeps its commas. A text percent-encoded as UTF-8, as Go's
+    `net/url` encodes it, came back intact outside ASCII too.
+  - It answers 200, `Function completed successfully.`, even where it
+    changed nothing, so only the events read back tell whether a text took.
+    30rock writes an angle's text at most 3 times (`maxTries`) and then
+    leaves the angle, and the window says so. It answers 500 without a
+    `Value`, so 30rock always sends one: an empty text sets an empty text,
+    and `-` sets `-`.
+  - Given angles 2, 3 and 4, each took its text, and angle 1 kept its own.
+    30rock writes only the angles an event lists.
+- **A pitfall: Replay's first event can't be named.** Given ID 0, vMix
+  30.0.0.38's `ReplaySetEventTextCameraByID` answers 200 and changes
+  nothing. 30rock leaves event 0 unannotated, as Parker decided, rather than
+  select it to write it, which would move the operator's selection. It logs
+  that once a run, and `README.md` tells the operator.
 
 ## The front end's code
 
@@ -280,7 +366,20 @@ checked again before code relies on them.
     (`app.go`), its status (`status.go`), the icons it loads from its
     resources (`icons.go`), its version (`version.go`), and its start
     (`main.go`). `icons/` draws the icons, as a program of its own.
-  - `internal/vmix` asks vMix's API for its version and edition.
+  - `internal/vmix` asks vMix's API for its version and edition, and reads
+    and writes Replay's events (`replay.go`).
+  - `internal/deadlock` asks deadlock-api.com for the broadcast's URL, runs
+    its live queries over the broadcast, and asks Valve's relay's `/sync`.
+    It reads the server-sent events with `tmaxmax/go-sse`'s `sse.Read`, and
+    `Follow` opens a query's stream again as it closes.
+  - `internal/match` holds what the rows say: the relay's clock (a port of
+    `test/measure/relay-clock.ps1`), the game clock, the players' totals,
+    the objectives, and an event's principal player and texts.
+  - `internal/pipe` reads srtrelay-sync-frontend's pipe, through
+    `Microsoft/go-winio`, the module srtrelay-sync-frontend serves it with,
+    and keeps the slide's changes.
+  - `internal/annotate` follows a match and annotates Replay's events
+    (Annotating Replay, above).
   - `internal/settings` keeps `settings.toml`, which holds the match's ID,
     in `%LOCALAPPDATA%\30rock`, where the log is too (`log.txt`, and the
     last run's `log.old.txt`), and what Go writes as 30rock crashes
@@ -288,12 +387,21 @@ checked again before code relies on them.
   - `internal/files` writes a file whole, through a file beside it.
   - `internal/diagnostics` reports to Sentry (Diagnostics, below).
 - **The window is minimal,** as Parker decided: a field for the match's ID,
-  a Start/Restart button that saves it, and vMix's connection status. It
-  shows the status every 500 ms from what a goroutine asking vMix's API
-  every 5 s last got, so the window's thread never waits on vMix. With a
-  match saved, 30rock starts in the tray; without one, it
-  opens its window. The field is a `LineEdit` read as a `uint64`, since a
-  `NumberEdit` holds a `float64`.
+  a Start/Restart button that saves it, and vMix's connection status, under
+  a line that says how following the match goes. It shows both every
+  500 ms from what a goroutine asking vMix's API every 5 s, and the
+  annotator, last got, so the window's thread never waits on either. With a
+  match saved, 30rock starts in the tray and follows it; without one, it
+  opens its window. Start/Restart follows the match again from the start.
+  30rock keeps each match's broadcast URL while it runs, so that following
+  a match again spectates it no more. The field is a `LineEdit` read as a
+  `uint64`, since a `NumberEdit` holds a `float64`.
+- **Two tests are opt-in,** since they read what CI lacks: with
+  `_30ROCK_RECORDING` naming a recording of `record-live.ps1`'s,
+  `internal/match` holds its relay clock to `relay-clock.ps1`'s and its game
+  clock to `read-live.ps1`'s; and with `_30ROCK_LIVE_BROADCAST` naming a
+  live match's broadcast URL, `internal/annotate` follows it for
+  `_30ROCK_LIVE_SECONDS` (150 by default), without vMix.
 - **Build it** with `go generate ./...`, then
   `go build -ldflags "-H windowsgui" ./cmd/30rock`, with `GOAMD64=v3`, as
   CI does (`.github/workflows/check.yml`). `go generate` draws the icons
@@ -342,8 +450,8 @@ checked again before code relies on them.
     which hides rather than close, is left for Windows to destroy as the
     process exits.
   - A walk `Label` of several lines is clipped, so the instructions and
-    vMix's status are each a `TextLabel`, which is never narrower than its
-    widest line unless its `MinSize` sets a width.
+    the two status lines are each a `TextLabel`, which is never narrower
+    than its widest line unless its `MinSize` sets a width.
 
 ## Diagnostics
 
@@ -381,6 +489,15 @@ The installer's own diagnostics are under The installer, below.
   30rock quits, so that a run is counted however it ends. It says whether
   the run before crashed, whether a match is set (never which), and whether
   30rock showed its window.
+- **Following a match is a transaction too:** `follow` (`match.follow`),
+  from each start of following to its stop, at Start/Restart or as 30rock
+  quits. It holds only counts and flags (`stopFollowing`). They say whether
+  the broadcast's URL was known at the start and had at the end, and how
+  often spectating failed; how often the relay answered, and its `tps`;
+  each query's streams and rows, and whether the broadcast ended; whether
+  the pipe gave a slide; and how many events were annotated, and texts
+  written and failed. Its status is `failed_precondition` where it never
+  had the URL, and `internal_error` where a panic stopped any of its work.
 <!-- LTeX: rules-=UPPERCASE_SENTENCE_START -->
 - **The end of Windows' session ends the run:** Windows sends
   `WM_ENDSESSION` to 30rock's window as the session ends, and Restart
@@ -542,6 +659,19 @@ The installer's own diagnostics are under The installer, below.
 - **`video-stamps.ps1` decodes a stamp as ChronoTV's
   `test/read-stamps.ps1` does,** whose `trace_headers` reading gives the
   stamps in decoding order, without their frames.
+- **`replay-text.ps1` tests how vMix's Replay takes what 30rock writes,**
+  on vMix out of sight, in a session of its own whose cameras are vMix's
+  Output 1 to 4: each case of `ReplaySetEventTextCameraByID` it tries, read
+  back from `/ReplayEventsAPI/`, and the events' in and out points against
+  this computer's clock. It reports any case that differs from what vMix
+  30.0.0.38 did, which its help lists.
+- **vMix's scripts are srtrelay-sync-frontend's, copied:** `start-vmix.ps1`,
+  `stop-vmix.ps1`, `vmix-files.ps1`, `vmix.psm1` and `ui/`, each header
+  saying what changed. Their desktop is `30rock-measure`, whose code is
+  `test/sandbox/hidden-desktop.ps1`, and their backups of the files vMix
+  rewrites in the user's profile are named `.30rock-backup`. They refuse to
+  start while a backup of either project's is left, which means a run that
+  was never stopped. A fix to either copy belongs in the other too.
 
 ## Layout
 

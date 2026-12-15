@@ -44,14 +44,22 @@ vMix tasks too.
 30rock runs in the tray: click its icon to open its window.
 
 1. Enter the ID of the Deadlock match that vMix's replays show, and press
-   Start/Restart, which saves it. With a match saved, 30rock starts in the
-   tray, and opens its window only when you click its icon.
-2. The window says whether vMix is answering, with its version, from its
-   [Web Controller](https://www.vmix.com/help29/WebController.html) on port
-   8088, which has to be on.
+   Start/Restart, which saves it and starts following the match. With a
+   match saved, 30rock starts in the tray and follows it, and opens its
+   window only when you click its icon.
+2. The window says how following the match goes, and whether vMix is
+   answering, with its version.
 
-This version reads neither the match's broadcast nor vMix's Replay, and
-annotates no clips.
+To annotate your events, 30rock needs:
+
+- srtrelay-sync-frontend running on the same computer, which says how long
+  before vMix gets each frame it was rendered;
+- vMix's [Web Controller](https://www.vmix.com/help29/WebController.html)
+  on, on port 8088;
+- a Replay session with four cameras, for all three of the angles it
+  writes: it writes only the angles a session has;
+- access to the internet, for the Deadlock API (`api.deadlock-api.com`) and
+  Valve's relay, which serves the match's broadcast.
 
 Closing the window leaves it running in the tray, whose menu quits it.
 `30rock.exe --start` starts it without its window unless it's running, and
@@ -68,11 +76,34 @@ the match did between the event's in and out points:
   their team took, as `2k1a1o`.
 - **Angle 3:** the principal player, with their team: `A_<name>` for Amber
   (the Hidden King), or `S_<name>` for Sapphire (the Archmother).
-- **Angle 4:** where the event falls on the game clock.
+- **Angle 4:** where the event falls on the game clock, from its in point
+  to its out point, as `12:31-12:45`, and `-0:12` before the clock starts.
 
-The principal player is whoever dealt the most damage between the in and
-out points. Where one team took more objectives than the other in that
-span, only that team's players count.
+The principal player is whoever dealt the most damage to heroes between the
+in and out points. Where one team took more objectives than the other in
+that span, only that team's players count. A tie goes to the most kills,
+then the most assists. Where nobody counted dealt any damage, angles 2 and 3
+read `-`.
+
+30rock annotates an event about half a minute after its out point, once
+the match's broadcast has reached it: Valve's broadcast trails the match by
+30 seconds. It keeps the annotation current, so moving the event's in or
+out point rewrites it, and so does changing the text of angle 2, 3 or 4. If
+vMix doesn't take a text after three tries, 30rock leaves that angle, and
+its window says so.
+
+vMix doesn't address a session's first event by ID, so 30rock leaves it
+unannotated.
+
+30rock annotates only the events you mark while it follows the match. It
+leaves alone the events Replay already had when it started following: an
+event's in and out points have no date, so an event of an earlier day's at
+the same time of day would otherwise take this match's texts. What it reads
+of the broadcast starts about a minute before it starts following, and
+Valve's relay keeps the broadcast's start for only a few minutes, so start
+following before the match does. Start/Restart, or starting 30rock again,
+follows the match from that point on, and leaves the events already
+annotated as they are.
 
 That's a trade-off: 30rock doesn't pair what the observers' own clients
 report with their video, or with the times coming down the wire, so it
@@ -111,8 +142,9 @@ The delays that 30rock's design rests on are measured with the PowerShell 7
 scripts in [`test/measure`](test/measure): `record-live.ps1` records a live
 match's broadcast, `read-live.ps1` reads its timings, and `read-video.ps1`
 finds when an event showed in a player's video, stamped by
-[ChronoTV](https://github.com/regulad/ChronoTV). Each script's help
-(`Get-Help <script> -Full`) says what it records or computes.
+[ChronoTV](https://github.com/regulad/ChronoTV). `replay-text.ps1` tests,
+on vMix out of sight, how Replay takes the texts that 30rock writes. Each
+script's help (`Get-Help <script> -Full`) says what it records or computes.
 
 ## Privacy
 
@@ -122,6 +154,10 @@ region, and country) and nothing else that identifies you; a build from
 source sends none.
 [PRIVACY.md](./PRIVACY.md) says what's sent, and how to turn it off with
 `DO_NOT_TRACK`.
+
+To follow a match, 30rock gives the Deadlock API the match's ID, and asks
+Valve's relay for the broadcast's clock, and each sees your IP address.
+PRIVACY.md says what each gets.
 
 ## LLM usage
 

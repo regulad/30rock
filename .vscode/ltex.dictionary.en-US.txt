@@ -22,6 +22,7 @@ NOACTIVATE
 NOMOVE
 NOSIZE
 Pty
+rcv
 rustfmt
 SHOWNORMAL
 srtrelay
@@ -29,6 +30,7 @@ srtrelay-sync-frontend
 StudioCoast
 Submatch
 thirtyrock
+tps
 untag
 vMix
 winget
