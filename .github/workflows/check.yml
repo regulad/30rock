@@ -1,0 +1,90 @@
+# Checks every pull request, Dependabot's among them, and every push to
+# master, as srtrelay-sync-frontend's check.yml does:
+#   * the pre-commit hooks a commit runs (.pre-commit-config.yaml), over the
+#     whole tree;
+#   * the Go module (go.mod): its formatting, that README.md's icon is what
+#     `go generate` writes, `go vet`, its tests, and its build at the
+#     x86-64-v3 level.
+#
+# On x64 alone: 30rock runs on the vMix machine, beside
+# srtrelay-sync-frontend, which targets Windows 11 on x64.
+#
+# What the job downloads is cached. Only a push to master saves the cache this
+# file saves itself: pull requests read it. setup-go saves Go's module and
+# build caches whenever it misses.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Hooks and tests
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      PRE_COMMIT_VERSION: 4.7.0
+      GOAMD64: v3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The hooks' environments, which pre-commit builds from the revisions
+      # .pre-commit-config.yaml pins, and pip's downloads of pre-commit and
+      # of the hooks' packages.
+      - name: Restore pre-commit
+        id: pre-commit
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~\.cache\pre-commit
+            ~\AppData\Local\pip\Cache
+          key: pre-commit-${{ runner.os }}-${{ env.PRE_COMMIT_VERSION }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: pre-commit
+        run: python -m pip install "pre-commit==$env:PRE_COMMIT_VERSION"
+      # LTeX+ and Codebook run with the settings regulad/dotfiles installs,
+      # which CI doesn't have.
+      - name: Hooks
+        env:
+          SKIP: ltex-plus,codebook
+        run: python -m pre_commit run --all-files --show-diff-on-failure
+      - name: Save pre-commit
+        if: github.ref == 'refs/heads/master' && steps.pre-commit.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~\.cache\pre-commit
+            ~\AppData\Local\pip\Cache
+          key: ${{ steps.pre-commit.outputs.cache-primary-key }}
+      # The Go of go.mod, and Go's module and build caches, keyed on go.sum.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Formatting
+        run: |
+          $unformatted = gofmt -l cmd internal
+          if ($unformatted) { $unformatted; exit 1 }
+      # The icons, and the manifest walk needs, which go-winres builds in
+      # (cmd/30rock/main.go).
+      - name: Resources
+        run: go generate ./...
+      # README.md's icon is committed, so it has to be what go generate writes.
+      - name: Generated files are current
+        run: git diff --exit-code
+      - name: Vet
+        run: go vet ./...
+      - name: Tests
+        run: go test ./...
+      - name: Build
+        run: go build -ldflags "-H windowsgui" -o 30rock.exe ./cmd/30rock

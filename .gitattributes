@@ -1,3 +1,5 @@
 # LF everywhere, in the index and the working tree, whatever the cloning
 # machine's core.autocrlf: LICENSE.md stays byte-identical to the FSF's copy.
 * text=auto eol=lf
+# Written by `go generate`, from Font Awesome's icon beside it.
+cmd/30rock/icons/app.svg linguist-generated

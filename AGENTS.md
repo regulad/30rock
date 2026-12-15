@@ -206,6 +206,128 @@ checked again before code relies on them.
     HUD's game clock agreed to its whole second, so a clip's HUD shows the
     broadcast's game time.
 
+## The front end's code
+
+- **The Go module is at the repository's root** (`go.mod`), on
+  srtrelay-sync-frontend's stack, with its Go and its versions of the
+  modules both take, as Parker decided. Much of the code is
+  srtrelay-sync-frontend's, copied, as Parker decided: the tray, the
+  window's workarounds, one copy running, the diagnostics, the icons, and
+  the resources. A fix to either copy belongs in the other too.
+  - `cmd/30rock` is the tray application: its window and tray icon
+    (`app.go`), its status lines (`status.go`), the icons it loads from its
+    resources (`icons.go`), its version (`version.go`), and its start
+    (`main.go`). `icons/` draws the icons, as a program of its own.
+  - `internal/pipe` reads srtrelay-sync-frontend's named pipe, and dials it
+    again whenever it can't or the pipe closes.
+  - `internal/vmix` asks vMix's API for its version and edition.
+  - `internal/settings` keeps `settings.toml`, which holds the match's ID,
+    in `%LOCALAPPDATA%\30rock`, where the log is too (`log.txt`, and the
+    last run's `log.old.txt`), and what Go writes as 30rock crashes
+    (`crash.txt`, and the last run's `crash.old.txt`).
+  - `internal/files` writes a file whole, through a file beside it.
+  - `internal/diagnostics` reports to Sentry (Diagnostics, below).
+- **The window is minimal,** as Parker decided: a field for the match's ID,
+  a Start/Restart button that saves it, and a status line each for
+  srtrelay-sync-frontend's pipe, the match's broadcast and vMix. It shows
+  them every 500 ms from what the pipe's reader and a goroutine asking
+  vMix's API every 5 s last got, so the window's thread never waits on
+  either. With a match saved, 30rock starts in the tray; without one, it
+  opens its window. The field is a `LineEdit` read as a `uint64`, since a
+  `NumberEdit` holds a `float64`.
+- **Build it** with `go generate ./...`, then
+  `go build -ldflags "-H windowsgui" ./cmd/30rock`, with `GOAMD64=v3`, as
+  CI does (`.github/workflows/check.yml`). `go generate` draws the icons
+  (below), then builds them, the manifest walk needs (Common Controls 6,
+  per-monitor DPI awareness) and the version resource, from
+  `winres/winres.json`, with `go-winres`, a tool of `go.mod`, into
+  `rsrc_windows_amd64.syso`, which git ignores. Such a build sends nothing
+  (Diagnostics, below).
+- **A version is its release's date,** `YYYY.M.D`, and `YYYY.M.D_N` for a
+  later release on the same day, as srtrelay-sync-frontend's is:
+  `winres.json`'s `ProductVersion`, which `version()` reads and
+  `winres_test.go` holds the other three versions to.
+- **The icon is Font Awesome Free's `clapperboard`,** under CC BY 4.0:
+  `README.md` gives the attribution, and the window's footer links it.
+  `icons/clapperboard.svg` is Font Awesome's file byte for byte, at the
+  commit `icons/main.go` names, which the whitespace hooks leave alone
+  (`.pre-commit-config.yaml`). `icons/` draws it in a color for the program
+  and one for each of the states in `status.go` (`health`):
+  - An ICO file each, of every size Windows may show an icon at, into
+    `winres/`, which git ignores. The program loads them from its resources
+    by their IDs in `winres.json`, and Windows picks the size for each place
+    and scale.
+  - `icons/app.svg`, which `README.md` shows, framed to where the path is
+    inked, since the clapperboard leaves the top and bottom eighths of its
+    `viewBox` empty: the one file `go generate` writes that git keeps, since
+    GitHub shows only what's committed. CI fails where it isn't what
+    `go generate` writes.
+- **One copy runs on the computer,** as srtrelay-sync-frontend's does: a
+  copy that finds the named event `Local\30rock.show` already made signals
+  it and exits, which opens the running copy's window, or exits without
+  signaling, with `--start`. Then the mutex `Global\30rock`: a copy that
+  finds it held, by a copy in another user's session, says so and exits, or
+  exits silently with `--start`. `--quit` signals `Local\30rock.quit`.
+- **Pitfalls,** which srtrelay-sync-frontend's AGENTS.md measures under
+  "The frontend's code," and which `app.go` works around as its `app.go`
+  does:
+  - A `MainWindow` of `tailscale/walk` shows its empty toolbar over the
+    window, and Tab doesn't move between its controls
+    (`tailscale/walk#134`). `app.go` hides the toolbar with `ShowWindow`,
+    runs `IsDialogMessage` from a pre-translate handler, then the window's
+    `OnPostDispatch`, which that skips, and stacks each container's
+    controls in the order walk made them, which Tab follows.
+  - A walk form disposed after `Application.Exit` panics, so the window,
+    which hides rather than close, is left for Windows to destroy as the
+    process exits.
+  - A walk `Label` of several lines is clipped, so the instructions and the
+    status lines are each a `TextLabel`, which is never narrower than its
+    widest line unless its `MinSize` sets a width.
+
+## Diagnostics
+
+- **30rock reports to Sentry as srtrelay-sync-frontend does,** as Parker
+  decided: its crashes, its errors, its usage and this computer, which
+  `PRIVACY.md` describes for the operator, through `sentry-go`, in
+  `internal/diagnostics`, to the Sentry project that `regulad/homelab`'s
+  `tofu/sentry` makes for it.
+  - Only a release sends anything. `project` holds the DSN, and a release's
+    build builds it in with
+    `-X github.com/regulad/30rock/internal/diagnostics.dsns=1`, and sets
+    `diagnostics.environment` to `production` the same way. While `project`
+    is empty, no build sends anything. `DO_NOT_TRACK` turns it off.
+  - Events name the release `30rock@<version>`, with `+<commit>` for any
+    build but a release's, from the version resource and the commit Go's
+    build records.
+- **Nothing it sends identifies the operator.** The user is `anonymous`,
+  and `scrub` clears `server_name`, which `sentry-go` fills with the
+  computer's name. 30rock's own log records go with their messages, an error
+  as an event and anything at Info or Warn as a breadcrumb, and with only
+  their attributes that are numbers, durations or booleans (`Handler`). So a
+  message 30rock logs is constant text, what varies goes in its attributes,
+  and the match's ID is never one. 30rock has no clock check of its own:
+  srtrelay-sync-frontend, on the same computer, reports the clock.
+- **Its usage statistic is a transaction,** as a workaround for
+  <https://github.com/getsentry/sentry-go/issues/360>: `run` (`app.run`),
+  each run, which `runApp` ends once the window is made rather than as
+  30rock quits, so that a run is counted however it ends. It says whether
+  the run before crashed, whether a match is set (never which), and whether
+  30rock showed its window.
+<!-- LTeX: rules-=UPPERCASE_SENTENCE_START -->
+- **The end of Windows' session ends the run:** Windows sends
+  `WM_ENDSESSION` to 30rock's window as the session ends, and Restart
+  Manager as it closes 30rock. While handling it, `endSession` sends what
+  diagnostics hold, and then quits. walk handles neither that nor
+  `WM_QUERYENDSESSION`, so `app.go` subclasses the window's procedure.
+<!-- LTeX: rules#=UPPERCASE_SENTENCE_START -->
+- **A crash is reported at the next start.** Go writes what it prints as
+  30rock crashes to `crash.txt` (`debug.SetCrashOutput`), which each start
+  moves to `crash.old.txt`, and reports where it isn't blank: the crashing
+  goroutine's stack, read with `maruel/panicparse`.
+- **A panic stops only its task:** every goroutine 30rock starts defers
+  `diagnostics.Recover`, which logs and reports the panic. A panic on
+  walk's thread, the window's, still crashes 30rock.
+
 ## Measuring
 
 - **`test/measure/record-live.ps1` records a live broadcast's timing,**
@@ -234,10 +356,14 @@ checked again before code relies on them.
 - **The root holds only what a tool reads from there:**
   `.pre-commit-config.yaml` and `git-conventional-commits.yaml`
   (pre-commit and its conventional-commits hook), `.gitattributes` and
-  `.gitignore` (git), `.wakatime-project` (WakaTime), and `README.md`,
-  `LICENSE.md` and this file.
+  `.gitignore` (git), `.wakatime-project` (WakaTime), `go.mod` and `go.sum`
+  (Go), and `README.md`, `PRIVACY.md`, `LICENSE.md` and this file. A
+  `go build` with `-o 30rock.exe` writes `30rock.exe` there, which git
+  ignores.
+- **`cmd/30rock/` and `internal/`** are the front end's code (above).
 - **`.github/`** holds `settings.yml`, which the Probot Settings app
-  applies over `regulad/.github`'s, and `dependabot.yml`.
+  applies over `regulad/.github`'s, `dependabot.yml`, and
+  `workflows/check.yml`.
 - **`.vscode/ltex.dictionary.en-US.txt`** is the project's words, for LTeX+
   and Codebook; `.gitignore` keeps the rest of `.vscode/` out.
 - **`test/measure/`** holds the measuring scripts (above).

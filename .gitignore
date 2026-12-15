@@ -3,3 +3,9 @@
 /.vscode/*
 !/.vscode/ltex.dictionary.en-US.txt
 /.idea/
+# 30rock's resources, which `go generate` makes from
+# cmd/30rock/winres/winres.json, and the icons it names.
+/cmd/30rock/rsrc_windows_*.syso
+/cmd/30rock/winres/*.ico
+# 30rock as `go build -o 30rock.exe ./cmd/30rock` names it, at the root.
+/30rock.exe
