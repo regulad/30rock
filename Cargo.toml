@@ -19,7 +19,7 @@ publish = false
 # srtrelay-sync-frontend's, as its custom actions are (AGENTS.md, "The
 # installer").
 _30rock-diagnostics = { path = "crates/_30rock-diagnostics" }
-windows = "0.62.2"
+windows = "0.101.0"
 
 # From crates.io, each pinned by its checksum in Cargo.lock, which the builds
 # keep to (--locked); Dependabot proposes their releases. The requirements
