@@ -221,6 +221,53 @@ checked again before code relies on them.
     HUD's game clock agreed to its whole second, so a clip's HUD shows the
     broadcast's game time.
 
+## Annotating Replay
+
+- **30rock fills in the operator's own events,** as Parker decided, rather
+  than making events of its own: it writes what the match did between an
+  event's in and out points into the text of the event's angles 2, 3 and 4,
+  and leaves its marks and Replay's position alone. Each angle's text is a
+  slot, as Parker laid them out:
+  1. The operator's own, which 30rock never writes.
+  2. `XkYaZo`: `X` kills and `Y` assists by the principal player, and `Z`
+     objectives that the principal player's team took, between the in and
+     out points.
+  3. The principal player, as `A_<name>` for Amber (the Hidden King) or
+     `S_<name>` for Sapphire (the Archmother).
+  4. Where the event falls on the game clock.
+- **The principal player is whoever dealt the most damage** between the
+  in and out points, as Parker decided. Where one team took more
+  objectives than the other in that span, only that team's players count.
+  30rock doesn't know whom an observer's feed shows, since it doesn't
+  pair the observers' own data with their video. So a clip of an objective
+  names a player of the team that took it, rather than whomever an observer
+  happened to follow. `README.md` says so for the operator, as Parker asked.
+- **An event's moment in the match** comes through three clocks:
+  - The event's in and out points are this computer's time of day when
+    Replay recorded those frames (vMix's Replay API page, below), a clock
+    that srtrelay-sync-frontend keeps accurate.
+  - srtrelay-sync-frontend's pipe gives, with this computer's time, the
+    clock slide: how long before then the frames it's handing vMix were
+    rendered. vMix shows them later still, by its input's SRT latency and
+    decoding (its AGENTS.md, "What else it feeds").
+  - The observers that a custom match adds see the match live, as its
+    players do, as Parker said, so a frame of an observer's feed rendered at
+    `t` shows the tick `n` whose `t_real(n)` is `t` (Three clocks, above).
+- **vMix's Replay API**
+  (<https://www.vmix.com/help30/ReplayAPI.html>, read 2026-12-15):
+  `http://127.0.0.1:8088/ReplayEventsAPI/` lists the session's events, in
+  20 lists. Each event has its `inPoint` and `outPoint`, as a time of day
+  to the hundredth of a second (`17:03:03.00`), with no date; its `id`,
+  shortened (`2` for `0002`), though many functions take it with its
+  zeros; and a `description` and a `selectedAngles` for each camera the
+  session uses, so the list holds an angle's text only where the session
+  has that many cameras.
+- **`ReplaySetEventTextCameraByID` sets an angle's text,** "the text of the
+  specified angle (1-4)," whose value is `ID,Camera,Text`, as in
+  `001,3,angle3text` (vMix's Shortcut Function Reference,
+  <https://www.vmix.com/help30/ShortcutFunctionReference.html>, read
+  2026-12-15). No function sets an event's other metadata.
+
 ## The front end's code
 
 - **The Go module is at the repository's root** (`go.mod`), on

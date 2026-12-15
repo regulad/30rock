@@ -57,6 +57,31 @@ Closing the window leaves it running in the tray, whose menu quits it.
 `30rock.exe --start` starts it without its window unless it's running, and
 `30rock.exe --quit` quits the running copy.
 
+## Annotations
+
+30rock fills in the events you mark in Replay, and makes none of its own.
+It leaves an event's in and out points alone, and the text of its first
+angle, which stays yours. In the text of its other angles, it writes what
+the match did between the event's in and out points:
+
+- **Angle 2:** the principal player's kills and assists, and the objectives
+  their team took, as `2k1a1o`.
+- **Angle 3:** the principal player, with their team: `A_<name>` for Amber
+  (the Hidden King), or `S_<name>` for Sapphire (the Archmother).
+- **Angle 4:** where the event falls on the game clock.
+
+The principal player is whoever dealt the most damage between the in and
+out points. Where one team took more objectives than the other in that
+span, only that team's players count.
+
+That's a trade-off: 30rock doesn't pair what the observers' own clients
+report with their video, or with the times coming down the wire, so it
+can't tell whom a camera shows. An annotation describes the match in the
+event's span, not what its camera follows. That's mostly to your benefit,
+since an observer is often on an objective rather than on a team, or on
+the part of the map in contention: such a clip names a player of the team
+that took the objective, not whomever the observer happened to be near.
+
 ## Building
 
 With the Go that `go.mod` names:
