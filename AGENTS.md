@@ -254,7 +254,8 @@ checked again before code relies on them.
   per-monitor DPI awareness) and the version resource, from
   `winres/winres.json`, with `go-winres`, a tool of `go.mod`, into
   `rsrc_windows_amd64.syso`, which git ignores. Such a build sends nothing
-  (Diagnostics, below).
+  (Diagnostics, below). The installer's builder builds it as a release does
+  (The installer, below).
 - **A version is its release's date,** `YYYY.M.D`, and `YYYY.M.D_N` for a
   later release on the same day, as srtrelay-sync-frontend's is:
   `winres.json`'s `ProductVersion`, which `version()` reads and
@@ -299,19 +300,26 @@ checked again before code relies on them.
 
 ## Diagnostics
 
+The installer's own diagnostics are under The installer, below.
+
 - **30rock reports to Sentry as srtrelay-sync-frontend does,** as Parker
   decided: its crashes, its errors, its usage and this computer, which
   `PRIVACY.md` describes for the operator, through `sentry-go`, in
-  `internal/diagnostics`, to the Sentry project that `regulad/homelab`'s
-  `tofu/sentry` makes for it.
-  - Only a release sends anything. `project` holds the DSN, and a release's
-    build builds it in with
-    `-X github.com/regulad/30rock/internal/diagnostics.dsns=1`, and sets
-    `diagnostics.environment` to `production` the same way. While `project`
-    is empty, no build sends anything. `DO_NOT_TRACK` turns it off.
-  - Events name the release `30rock@<version>`, with `+<commit>` for any
-    build but a release's, from the version resource and the commit Go's
-    build records.
+  `internal/diagnostics`, to the Sentry project `30rock` that
+  `regulad/homelab`'s `tofu/sentry` makes for it.
+  - Only a release sends anything, as srtrelay-sync-frontend's does. The DSN
+    is in the source (`project`), and the installer's builder builds it in
+    for a tag's build on GitHub, and for a trial, with
+    `_30ROCK_DIAGNOSTICS=1` in its environment (`dsns`). The builder sets
+    `diagnostics.dsns` with `-X`, and `diagnostics.environment` to
+    `production` for a tag's build (`frontend_ldflags`). `DO_NOT_TRACK`
+    turns it off.
+  - Events name the release `30rock@<version>`, as the custom actions' do, with
+    `+<commit>` for any build but a tag's on GitHub, from the version
+    resource and the commit Go's build records.
+  - The builder builds with `-trimpath`, so a frame names its file by the
+    module path, `github.com/regulad/30rock/`, through which Sentry's code
+    mappings link it to the repository.
 - **Nothing it sends identifies the operator.** The user is `anonymous`,
   and `scrub` clears `server_name`, which `sentry-go` fills with the
   computer's name. 30rock's own log records go with their messages, an error
@@ -341,6 +349,130 @@ checked again before code relies on them.
   `diagnostics.Recover`, which logs and reports the panic. A panic on
   walk's thread, the window's, still crashes 30rock.
 
+## The installer
+
+- **The installer is srtrelay-sync-frontend's, copied,** as Parker decided:
+  its builder (`installer/`), its custom actions (`crates/_30rock-msi-ca`),
+  their diagnostics (`crates/_30rock-diagnostics`), its sandbox test
+  (`test/sandbox/`) and its workflows. Each crate's docs, and each script's
+  header, say what it took from srtrelay-sync-frontend's and what changed. A
+  fix to either copy belongs in the other too. srtrelay-sync-frontend's
+  AGENTS.md says, under "Scope" and "The installer," why each part is made as
+  it is, and what it was measured to do.
+- **Its crates and packages are named `_30rock`,** as Parker decided, since
+  Cargo refuses a name that starts with a digit: `_30rock-msi`,
+  `_30rock-msi-ca` and `_30rock-diagnostics`. The program, the MSI
+  (`30rock-<version>-x64.msi`), `C:\Program Files\30rock`, the Start menu's
+  shortcut and Sentry's release (`30rock@<version>`) keep `30rock`, and the
+  environment variables the builder reads and gives start with `_30ROCK_`. A
+  Windows Installer identifier can't start with a digit either, so the
+  version's property is `ThirtyRockVersion` and the program's File key
+  `_30rock.exe`; and C reserves names that start with `_` at file scope, so
+  the diagnostics' C functions start with `thirtyrock_diagnostics_`.
+- **`cargo run --locked -p _30rock-msi` builds the MSI:** 30rock as CI does,
+  with `-trimpath`, then the custom actions, and writes
+  `target\msi\30rock-<version>-x64.msi`. It needs the submodule
+  `third_party/sentry-native` (not its own submodules), CMake, LLVM for
+  `bindgen`, and cargo-about 0.9.3 on `PATH`, as CI fetches it
+  (`.github/workflows/check.yml`), which builds and tests the MSI, unsigned.
+  `main.rs` holds the tables, `ui.rs` the pages, `license.rs` the License
+  and Privacy pages' text, and `notices.rs` `THIRD-PARTY-NOTICES.txt`. Its
+  upgrade code and its components' GUIDs are 30rock's own, never
+  srtrelay-sync-frontend's.
+- **It installs per machine,** into `C:\Program Files\30rock`: 30rock,
+  `LICENSE.md`, `PRIVACY.md` and `THIRD-PARTY-NOTICES.txt`, with a shortcut
+  in the Start menu. Its pages are License, Privacy, vMix, then Install, and
+  Done opens 30rock after an installation or an upgrade where its checkbox
+  is ticked. It has no Clock page and no clock actions, as Parker decided:
+  srtrelay-sync-frontend, on the same computer, keeps its clock. A newer
+  version replaces an older one, and an older one refuses to install over a
+  newer. It refuses an Arm PC and a processor without AVX2
+  (`CheckProcessor`), and leaves `%LOCALAPPDATA%\30rock` alone.
+- **A running copy quits first,** as srtrelay-sync-frontend's does:
+  `QuitFrontend`, an immediate action just before `InstallValidate`, sets
+  `Local\30rock.quit`, as `--quit` does, and waits up to 15 s for the copies
+  in the installing user's session (`frontend.rs`). A copy in another user's
+  session is left alone. `winres_test.go` holds the event's name and the
+  flags the tasks run, and the builder's tests the file's name, to the
+  custom actions'.
+- **vMix opens and closes 30rock as it does srtrelay-sync-frontend,** as
+  Parker decided, through scheduled tasks (`vmix.rs`, registered by
+  `scheduler.rs`), where the vMix page's two choices are ticked. The
+  installer turns on `Audit Process Creation` (event 4688) and
+  `Audit Process Termination` (event 4689), and registers a task in the
+  folder `\30rock` that the event of `vMix64.exe` starting triggers, which
+  runs `30rock.exe --start`, and one that its exit triggers, which runs
+  `30rock.exe --quit`. The triggers name `vMix64.exe` by its full path, which
+  `CheckVMix` reads from vMix's uninstall entry. `ApplyVMix` records the
+  choices in `HKLM\SOFTWARE\30rock`, which `CheckVMix` reads back at a repair
+  or upgrade, and `RemoveVMix` deletes the tasks on removal, not an
+  upgrade's.
+- **Remove's "Disable auditing (not recommended)" turns that auditing off,**
+  as srtrelay-sync-frontend's does, as Parker decided (`DisableAuditing`,
+  `DISABLEAUDITING=1`): both subcategories, on removal, not an upgrade's.
+  srtrelay-sync-frontend's vMix tasks rely on the same auditing, so ticking
+  it as 30rock is removed stops them too, until srtrelay-sync-frontend's
+  installer turns it on again, at its repair or upgrade.
+- **winget's manifests are the builder's `winget` subcommand's,** as
+  ChronoTV's and beamdump's are, through `fe-msi-kit`'s `winget`:
+  `cargo run --locked -p _30rock-msi -- winget --msi MSI --url URL` writes
+  them for a signed package into `target\msi\winget\<version>`. The package
+  is `Regulad.30rock`, published by `Regulad`, and depends on
+  `Regulad.srtrelay-sync-frontend`, with no least version, as Parker
+  decided, since 30rock needs srtrelay-sync-frontend on the same computer.
+  Its `PrivacyUrl` is `PRIVACY.md` as of the release's tag. `build.yml`
+  writes them for a tag and attaches them to its GitHub release; nothing
+  submits them to winget.
+- **Diagnostics:** the custom actions report to a Sentry project of their
+  own, `30rock-installer`, where their DSN is built in, as 30rock's is
+  (Diagnostics): for a tag's build on GitHub, and for a trial
+  (`_30ROCK_DSNS`, which the builder gives `rustc`). Any other build sends
+  nothing, and `DO_NOT_TRACK` turns it off (`PRIVACY.md`). Events name the
+  release `30rock@<version>`, with `+<commit>` and the environment
+  `development` for any build but a tag's on GitHub, whose environment is
+  `production`.
+- **The notices** are cargo-about's for the custom actions' crates
+  (`about.toml`), the C that sentry-native compiles in, go-licenses' for
+  30rock's Go modules (a tool of `go.mod`), Go's own license, and Font
+  Awesome's for the icon. The builder fails on any module go-licenses can't
+  name a license for; go-licenses 2.0.1 names every one of 30rock's.
+- **MSBuild's file tracker can't write a log past `MAX_PATH`** (error
+  FTK1011), as srtrelay-sync-frontend found: under the custom actions'
+  release build's `--target` folder, in GitHub's checkout, the logs of
+  CMake's compiler checks for sentry-native passed it, so the diagnostics'
+  `build.rs` turns tracking off, which only an incremental build uses.
+- **`test/sandbox/run.ps1` tests the MSI** in a fresh Windows Sandbox, out
+  of sight, as srtrelay-sync-frontend's does: through its pages and Done's
+  checkbox, then a repair and a removal, with "Disable auditing" ticked,
+  while 30rock runs. Its stand-in for vMix is a copy of `PING.EXE` named
+  `vMix64.exe`, with vMix's uninstall entry, whose start and exit have to
+  open and close 30rock through the tasks. 30rock has no pipe, so the test
+  knows a copy runs by its quit event. With `-From`, an older MSI, it
+  upgrades that one, and checks that the older refuses to install over the
+  newer. Its help says how. The MSI it installs has to be named as the
+  builder names it, since it reads the version from the name. It shares
+  `host.ps1` on the host with `stop.ps1`, which stops what an interrupted
+  run left, and `guest.ps1` in the sandbox; `hidden-desktop.ps1` makes the
+  desktop it runs on.
+- **`.github/workflows/build.yml` builds, signs and releases it,** as
+  srtrelay-sync-frontend's does:
+  - Building and signing are separate jobs, and only the signing jobs reach
+    Azure Artifact Signing. They sign 30rock and the custom actions' DLL
+    before the builder packages them (`--no-build`), then the MSI, and check
+    every signature, the MSI's files' included.
+  - A tag signs from the `release` environment, and a run started by hand
+    from `testing`, with a test certificate that Windows doesn't trust.
+    `regulad/homelab` manages both, their secrets, and the refs each admits,
+    so `.github/settings.yml` declares no environment.
+  - A tag is a release's date, without a `v`, and annotated: its message is
+    the release's notes. Its run fails unless the tag is 30rock's version,
+    and publishes a GitHub release with the MSI and winget's manifests. It
+    also uploads the custom actions' DLL and PDB to Sentry, and makes the
+    release there, in both projects, with its commits and a `deploy`
+    (Sentry's term) to `production`.
+  - The jobs that compile read `check.yml`'s caches, under one key
+    (`shared-key`), and save none.
+
 ## Measuring
 
 - **`test/measure/record-live.ps1` records a live broadcast's timing,**
@@ -368,15 +500,24 @@ checked again before code relies on them.
 
 - **The root holds only what a tool reads from there:**
   `.pre-commit-config.yaml` and `git-conventional-commits.yaml`
-  (pre-commit and its conventional-commits hook), `.gitattributes` and
-  `.gitignore` (git), `.wakatime-project` (WakaTime), `go.mod` and `go.sum`
-  (Go), and `README.md`, `PRIVACY.md`, `LICENSE.md` and this file. A
-  `go build` with `-o 30rock.exe` writes `30rock.exe` there, which git
+  (pre-commit and its conventional-commits hook), `.gitattributes`,
+  `.gitignore` and `.gitmodules` (git), `.wakatime-project` (WakaTime),
+  `go.mod` and `go.sum` (Go), `Cargo.toml` and `Cargo.lock` (Cargo's
+  workspace), `.cargo/config.toml` (Cargo's configuration), `rustfmt.toml`
+  (rustfmt), `about.toml` (cargo-about's configuration, which the builder
+  gives it), and `README.md`, `PRIVACY.md`, `LICENSE.md` and this file. A
+  `go build` with `-o 30rock.exe` writes `30rock.exe` there, and Cargo
+  writes `target/`, where the builder writes the MSI too, both of which git
   ignores.
 - **`cmd/30rock/` and `internal/`** are the front end's code (above).
+- **`installer/`** is the MSI's builder, and **`crates/`** its custom
+  actions and their diagnostics (The installer, above).
+- **`third_party/sentry-native`** is a submodule, which the diagnostics
+  link, and which the hooks leave alone (`.pre-commit-config.yaml`).
 - **`.github/`** holds `settings.yml`, which the Probot Settings app
-  applies over `regulad/.github`'s, `dependabot.yml`, and
-  `workflows/check.yml`.
+  applies over `regulad/.github`'s, `dependabot.yml`, `workflows/check.yml`
+  and `workflows/build.yml`.
 - **`.vscode/ltex.dictionary.en-US.txt`** is the project's words, for LTeX+
   and Codebook; `.gitignore` keeps the rest of `.vscode/` out.
-- **`test/measure/`** holds the measuring scripts (above).
+- **`test/measure/`** holds the measuring scripts (above), and
+  **`test/sandbox/`** the installer's test (The installer, above).

@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/_30rock-diagnostics",
+    "crates/_30rock-msi-ca",
+    "installer",
+]
+
+[workspace.package]
+# Nothing reads the installer's crates' versions, which aren't 30rock's.
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+authors = ["Parker Wahle <regulad@regulad.xyz>"]
+publish = false
+
+[workspace.dependencies]
+# The installer's custom actions' diagnostics, copied from
+# srtrelay-sync-frontend's, as its custom actions are (AGENTS.md, "The
+# installer").
+_30rock-diagnostics = { path = "crates/_30rock-diagnostics" }
+windows = "0.62.2"
+
+# From crates.io, each pinned by its checksum in Cargo.lock, which the builds
+# keep to (--locked); Dependabot proposes their releases. The requirements
+# are srtrelay-sync-frontend's, whose crates these are copied from.
+bindgen = "0.73"
+cc = "1"
+# Builds sentry-native for the diagnostics
+# (crates/_30rock-diagnostics/build.rs). Its changelog doesn't say it follows
+# SemVer, and its versions are 0.x, which SemVer promises nothing for, so
+# pinned exactly (checked 2026-12-13).
+cmake = "=0.1.58"
+windows-sys = "0.61"
+
+# The custom actions' debug information goes from their objects into the
+# DLL's PDB, which Sentry gets for a release, as srtrelay-sync-frontend's
+# does: enough of it to name a frame's function, file and line.
+[profile.release]
+debug = "line-tables-only"

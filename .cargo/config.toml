@@ -1,0 +1,4 @@
+# Windows on x64, at the x86-64-v3 level, as srtrelay-sync-frontend's
+# builds are.
+[build]
+rustflags = ["-C", "target-cpu=x86-64-v3"]

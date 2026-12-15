@@ -11,11 +11,37 @@ which says when the frames going into vMix were rendered.
 Of the [Deadlock API](https://deadlock-api.com), 30rock uses only the free
 routes, so it needs no paid service or membership.
 
+## Installing
+
+30rock runs on Windows 11, on an x86-64 processor with AVX2 (x86-64-v3), as
+srtrelay-sync-frontend does, which has to be installed on the same
+computer. Some Intel Celeron and Pentium models that run Windows 11 lack
+AVX2, and the installer refuses them.
+
+Run `30rock-<version>-x64.msi`, from a
+[release](https://github.com/regulad/30rock/releases) or from Building. It
+installs 30rock for every account on the computer, adds it to the Start
+menu, and opens it when it's done. Each release carries winget's manifests
+for its package, `Regulad.30rock`, which depends on srtrelay-sync-frontend's.
+
+Unless you clear `Open 30rock when vMix starts` and
+`Close it when vMix closes`, Windows opens 30rock whenever vMix starts, and
+closes it when vMix closes. Each is a scheduled task, which runs as Windows
+logs vMix starting or exiting, so the installer turns on Windows' auditing
+of programs starting and exiting, as srtrelay-sync-frontend's does. If you
+install vMix afterward, repair 30rock from Settings' installed apps to set
+them up.
+
+A version is its release date: 2026.12.14, and 2026.12.14_1 for a later
+release on the same day. Installing a newer version replaces the one
+installed, and a running copy quits first. Removing it removes the tasks,
+and leaves your settings and logs, and the auditing unless you tick
+`Disable auditing (not recommended)`, which stops srtrelay-sync-frontend's
+vMix tasks too.
+
 ## Using it
 
-30rock runs in the tray, on Windows 11 with an x86-64 processor with AVX2
-(x86-64-v3), as srtrelay-sync-frontend does: click its icon to open its
-window.
+30rock runs in the tray: click its icon to open its window.
 
 1. Enter the ID of the Deadlock match that vMix's replays show, and press
    Start/Restart, which saves it. With a match saved, 30rock starts in the
@@ -40,6 +66,20 @@ go generate ./...
 go build -ldflags "-H windowsgui" ./cmd/30rock
 ```
 
+The installer also takes Rust, CMake, Visual Studio's C++ build tools,
+LLVM, and [cargo-about](https://github.com/EmbarkStudios/cargo-about) 0.9.3.
+It builds 30rock as above, and writes `target\msi\30rock-<version>-x64.msi`:
+
+```powershell
+git submodule update --init
+cargo run --locked -p _30rock-msi
+```
+
+`pwsh test/sandbox/run.ps1` tests it in Windows Sandbox, out of sight:
+installed through its pages, repaired, and removed, with a stand-in for vMix
+whose start and exit open and close 30rock. Its help
+(`Get-Help test/sandbox/run.ps1 -Full`) says how.
+
 ## Measuring
 
 The delays that 30rock's design rests on are measured with the PowerShell 7
@@ -51,9 +91,10 @@ finds when an event showed in a player's video, stamped by
 
 ## Privacy
 
-30rock's releases send crash reports, errors, and usage statistics to
-Sentry, with roughly where each came from (its city, region, and country)
-and nothing else that identifies you; a build from source sends none.
+30rock's releases, and their installer, send crash reports, errors, and
+usage statistics to Sentry, with roughly where each came from (its city,
+region, and country) and nothing else that identifies you; a build from
+source sends none.
 [PRIVACY.md](./PRIVACY.md) says what's sent, and how to turn it off with
 `DO_NOT_TRACK`.
 

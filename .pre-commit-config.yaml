@@ -8,8 +8,9 @@ default_install_hook_types: [pre-commit, commit-msg]
 # other installed stage, commit-msg included, against the message file.
 default_stages: [pre-commit]
 # The license text stays exactly as published, and so does Font Awesome's
-# icon, which ends without a line feed, as does the app.svg written from it.
-exclude: '^(LICENSE\.md|cmd/30rock/icons/.*\.svg)$'
+# icon, which ends without a line feed, as does the app.svg written from it,
+# and sentry-native, the submodule in third_party/, which is its own.
+exclude: '^(LICENSE\.md|cmd/30rock/icons/.*\.svg|third_party/.*)$'
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0

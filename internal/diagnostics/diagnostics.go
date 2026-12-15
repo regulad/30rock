@@ -3,9 +3,10 @@
 // does (AGENTS.md, "Diagnostics"). PRIVACY.md says what's sent, and a change to what's sent
 // changes it.
 //
-//   - Only a release's build sends anything: it has the DSN built in (dsns), and any other build
-//     has none.
-//   - Off when the environment has DO_NOT_TRACK set to anything but empty, 0 or false.
+//   - Only a release's build sends anything, or a trial's: it has the DSN built in (dsns), and
+//     any other build has none.
+//   - Off when the environment has DO_NOT_TRACK set to anything but empty, 0 or false, as the
+//     installer's custom actions are.
 //   - Nothing that tells anyone apart: the same user, anonymous, on every computer, as ChronoTV's,
 //     and no computer name, which sentry-go adds by itself (scrub).
 //   - A crash, which Go writes to crash.txt in 30rock's folder (crash.go), goes at the next start,
@@ -32,18 +33,17 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// project is the DSN of 30rock's Sentry project, which regulad/homelab's tofu/sentry makes. It's
-// empty until that project exists, and a build then sends nothing, whatever dsns says. A DSN only
-// lets a client send events, so it isn't a secret.
-const project = ""
+// project is the DSN of 30rock's Sentry project, regulad/30rock (platform Go, from
+// regulad/homelab's tofu/sentry). A DSN only lets a client send events, so it isn't a secret.
+const project = "https://16e20c27892f177bff62af5faa7f866a@o4506961510596608.ingest.us.sentry.io/4512603463745537"
 
-// dsns is 1 where the build has the DSN built in, as srtrelay-sync-frontend's is: a release's
-// build, which gives it with -X github.com/regulad/30rock/internal/diagnostics.dsns=1. Any other
-// build has none, and sends nothing.
+// dsns is 1 where the build has the DSN built in, as srtrelay-sync-frontend's is: a tag's build
+// on GitHub, or a trial's, which the installer's builder gives it to with -X (frontend_ldflags).
+// Any other build has none, and sends nothing.
 var dsns string
 
-// environment is production for a release's build, which gives it with -X as it gives dsns, and
-// development for any other.
+// environment is production for a tag's build on GitHub, which the installer's builder gives it
+// to with -X as it gives dsns, and development for any other.
 var environment = "development"
 
 // dsn is the DSN this build sends to: project where it's built in, and none otherwise.
@@ -54,7 +54,7 @@ func dsn() string {
 	return ""
 }
 
-// product names the release.
+// product names the release, as the installer's custom actions name theirs.
 const product = "30rock"
 
 // module is 30rock's module path, whose code is 30rock's own.
@@ -144,8 +144,9 @@ func DoNotTrack(value string) bool {
 	return !(value == "" || value == "0" || strings.EqualFold(value, "false"))
 }
 
-// Release names the release: 30rock@<version>, with +<commit> for any build but a release's,
-// the commit's first 12 characters, as Go's build recorded it.
+// Release names the release, as the installer's custom actions name theirs (release() in the
+// installer's builder): 30rock@<version>, with +<commit> for any build but a release's, the
+// commit's first 12 characters, as Go's build recorded it.
 func Release(version string) string {
 	release := product + "@" + version
 	if environment == "production" {

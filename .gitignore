@@ -1,3 +1,5 @@
+# What Cargo builds, and what the installer's builder writes beside it.
+/target/
 # Editor settings stay out, but for the project's words for LTeX+ and
 # Codebook, which the hooks read.
 /.vscode/*

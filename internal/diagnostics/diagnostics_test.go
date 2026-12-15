@@ -54,8 +54,8 @@ func sent(t *testing.T, event *sentry.Event) string {
 	return string(b)
 }
 
-// TestDSN checks that a build sends to the project only where a release's build built the DSN
-// in, and that the project's DSN is one, once there is a project.
+// TestDSN checks that a build sends to the project only where the installer's builder built the
+// DSN in, and that the project's DSN is one.
 func TestDSN(t *testing.T) {
 	if dsns != "" {
 		t.Fatalf("a test build has dsns %q", dsns)
@@ -67,9 +67,6 @@ func TestDSN(t *testing.T) {
 	dsns = "1"
 	if got := dsn(); got != project {
 		t.Errorf("dsn() = %q with dsns 1, want project", got)
-	}
-	if project == "" {
-		return
 	}
 	if _, err := sentry.NewDsn(project); err != nil {
 		t.Errorf("project: %v", err)

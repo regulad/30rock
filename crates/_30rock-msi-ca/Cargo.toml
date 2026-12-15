@@ -1,0 +1,40 @@
+[package]
+name = "_30rock-msi-ca"
+description = "The custom actions 30rock's MSI runs from a DLL: the processor's check, quitting 30rock, the tasks that open and close it with vMix, and the installer's diagnostics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+# Loaded by Windows Installer from the package's Binary table. The C runtime
+# linked in and no target-cpu (lib.rs) are the build's to pass, not this
+# crate's: it builds with `--target x86_64-pc-windows-msvc` and
+# CARGO_ENCODED_RUSTFLAGS set to `-Ctarget-feature=+crt-static`, which take
+# the place of .cargo/config.toml's `build.rustflags`, and so of its
+# target-cpu.
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+_30rock-diagnostics.workspace = true
+# Task Scheduler's COM interfaces, which windows-sys has no bindings for
+# (scheduler.rs).
+windows = { workspace = true, features = [
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_TaskScheduler",
+    "Win32_System_Variant",
+] }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authentication_Identity",
+    "Win32_Storage_FileSystem",
+    "Win32_System_ApplicationInstallationAndServicing",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }

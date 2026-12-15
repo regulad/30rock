@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"regexp"
 	"testing"
 
@@ -40,6 +41,35 @@ func TestVersion(t *testing.T) {
 	fixed := m[1] + "." + m[2] + "." + m[3] + "." + release
 	if resource.Fixed.Product != fixed || resource.Fixed.File != fixed {
 		t.Errorf("fixed versions %q and %q, want %q for %q", resource.Fixed.Product, resource.Fixed.File, fixed, product)
+	}
+}
+
+// TestQuitEventMatchesInstaller holds the installer's custom action, which quits a running copy
+// before its files are replaced or removed, to the event that --quit signals, as
+// srtrelay-sync-frontend's test does.
+func TestQuitEventMatchesInstaller(t *testing.T) {
+	source, err := os.ReadFile("../../crates/_30rock-msi-ca/src/frontend.rs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := regexp.MustCompile(`const QUIT_EVENT: &str = r"` + regexp.QuoteMeta(quitEvent) + `";`)
+	if !want.Match(source) {
+		t.Errorf("crates/_30rock-msi-ca/src/frontend.rs doesn't define QUIT_EVENT as %q", quitEvent)
+	}
+}
+
+// TestFlagsMatchInstaller holds the tasks the installer registers, which open 30rock when vMix
+// starts and close it when vMix closes, to the flags 30rock takes.
+func TestFlagsMatchInstaller(t *testing.T) {
+	source, err := os.ReadFile("../../crates/_30rock-msi-ca/src/vmix.rs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, flag := range map[string]string{"START_ARGUMENT": startFlag, "QUIT_ARGUMENT": quitFlag} {
+		want := regexp.MustCompile(`const ` + name + `: &str = "--` + regexp.QuoteMeta(flag) + `";`)
+		if !want.Match(source) {
+			t.Errorf("crates/_30rock-msi-ca/src/vmix.rs doesn't define %s as --%s", name, flag)
+		}
 	}
 }
 

@@ -1,10 +1,12 @@
 # Dependabot keeps the project's dependencies current, weekly, as
 # srtrelay-sync-frontend's does:
+#   * the Rust crates of the installer (Cargo.toml, Cargo.lock);
 #   * the Go modules (go.mod, go.sum);
 #   * the GitHub Actions in .github/workflows/;
 #   * the pre-commit hooks' revisions (.pre-commit-config.yaml). Each rev is
 #     a full commit SHA with its release in a `# frozen:` comment; Dependabot
-#     reads the comment to pick the next release and rewrites both.
+#     reads the comment to pick the next release and rewrites both;
+#   * sentry-native, the submodule in third_party/ (below).
 #
 # Each ecosystem gets one PR a week, on Monday morning, grouping its minor and
 # patch updates; each major comes on its own. An update waits until its
@@ -15,6 +17,23 @@
 # regulad/.github's settings.yml, which this repository's extends.
 version: 2
 updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: America/New_York
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      # Minor and patch updates together; each major on its own.
+      cargo:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: gomod
     directory: /
     schedule:
@@ -60,3 +79,20 @@ updates:
     groups:
       pre-commit:
         patterns: ["*"]
+
+  # The submodule moves to the newest SemVer tag on its branch, if one is
+  # newer than its commit (dependabot/dependabot-core#13052): sentry-native's
+  # master, where its releases are tagged, as srtrelay-sync-frontend's does.
+  # An update needs the reading that crates/_30rock-diagnostics's docs ask
+  # for, and its tests check that the host's handlers stay.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: America/New_York
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    labels: [dependencies]
