@@ -8,6 +8,9 @@ Works with vMix, on the machine that runs it, beside
 [srtrelay-sync-frontend](https://github.com/regulad/srtrelay-sync-frontend),
 which says when the frames going into vMix were rendered.
 
+Of the [Deadlock API](https://deadlock-api.com), 30rock uses only the free
+routes, so it needs no paid service or membership.
+
 ## Using it
 
 30rock runs in the tray, on Windows 11 with an x86-64 processor with AVX2

@@ -65,7 +65,9 @@ checked again before code relies on them.
     it's 6 an hour per IP; with one, 10 in 10 minutes and 50 an hour per
     key. Every client shares a global limit as well: 60 in 10 minutes and
     300 an hour without keys, and 20 in 10 minutes and 100 an hour with
-    them. A production takes a key.
+    them. A production takes a key, so that the limit every keyless client
+    shares can't stop it. Neither the spec nor deadlock-api.com's site says
+    how a key that isn't a patron's is issued.
   - `live/url` spectated a private bot lobby's match.
   <!-- LTeX: rules-=EN_A_VS_AN -->
 - **The broadcast, parsed:** `GET /v1/matches/demo/live/query` parses the
@@ -137,8 +139,14 @@ checked again before code relies on them.
   old. `POST /v1/matches/custom/create` makes a custom
   match from a bot account, which posts the match's ID to a callback URL
   as the match starts.
-- **`live.deadlock-api.com`** is a paid service ($0.50 a match), whose free
-  endpoint serves only a demonstration match.
+- **30rock uses only free routes,** as Parker decided, and `README.md` says
+  so. Every route above is free, with a key or without one, which only
+  raises its limits. What costs money, and what 30rock never uses:
+  - the patron routes, which put a player's own Steam accounts first in
+    line to have their matches fetched, and take a key tied to a Patreon
+    membership ($1.50 a month);
+  - `live.deadlock-api.com`, a service of its own ($0.50 a match), whose
+    free endpoint serves only a demonstration match.
 - **Valve's relay** serves paths under `broadcast_url`: `/sync`;
   `/{signup_fragment}/start` and `/{fragment}/full`, once each, to join;
   then `/{fragment}/delta` for each fragment in turn. A 404 is a fragment
