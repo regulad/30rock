@@ -247,7 +247,8 @@ checked again before code relies on them.
   later release on the same day, as srtrelay-sync-frontend's is:
   `winres.json`'s `ProductVersion`, which `version()` reads and
   `winres_test.go` holds the other three versions to.
-- **The icon is Font Awesome Free's `clapperboard`,** under CC BY 4.0:
+- **The icon is Font Awesome Free's `clapperboard`,** as Parker chose it,
+  used as srtrelay-sync-frontend uses its own, under CC BY 4.0:
   `README.md` gives the attribution, and the window's footer links it.
   `icons/clapperboard.svg` is Font Awesome's file byte for byte, at the
   commit `icons/main.go` names, which the whitespace hooks leave alone
