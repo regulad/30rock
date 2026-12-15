@@ -12,7 +12,7 @@ repository:
     they show, read from Valve's spectator broadcast and lined up with when
     each frame was rendered.
   homepage: ""
-  private: true
+  private: false
   # Comma-and-space separated string, not a YAML list.
   topics: vmix, deadlock, replay, esports, broadcast
   default_branch: master

@@ -9,8 +9,8 @@ learns the match's events from Valve's spectator broadcast (Deadlock's
 match state, below), and puts both on one wall clock. It is the second
 problem of Parker's entry to the DLNS hackathon, which his post
 `content/blog/dl30rock.mdx`, on `regulad/landing`'s `drafting` branch,
-describes. The folder's name, `vMix30rock`, is a placeholder, and
-`.wakatime-project` files WakaTime's time under the project's name.
+describes. A clone's folder can have another name, such as `vMix30rock`,
+so `.wakatime-project` files WakaTime's time under the project's name.
 
 ## Name
 
