@@ -215,11 +215,9 @@ checked again before code relies on them.
   window's workarounds, one copy running, the diagnostics, the icons, and
   the resources. A fix to either copy belongs in the other too.
   - `cmd/30rock` is the tray application: its window and tray icon
-    (`app.go`), its status lines (`status.go`), the icons it loads from its
+    (`app.go`), its status (`status.go`), the icons it loads from its
     resources (`icons.go`), its version (`version.go`), and its start
     (`main.go`). `icons/` draws the icons, as a program of its own.
-  - `internal/pipe` reads srtrelay-sync-frontend's named pipe, and dials it
-    again whenever it can't or the pipe closes.
   - `internal/vmix` asks vMix's API for its version and edition.
   - `internal/settings` keeps `settings.toml`, which holds the match's ID,
     in `%LOCALAPPDATA%\30rock`, where the log is too (`log.txt`, and the
@@ -228,11 +226,10 @@ checked again before code relies on them.
   - `internal/files` writes a file whole, through a file beside it.
   - `internal/diagnostics` reports to Sentry (Diagnostics, below).
 - **The window is minimal,** as Parker decided: a field for the match's ID,
-  a Start/Restart button that saves it, and a status line each for
-  srtrelay-sync-frontend's pipe, the match's broadcast and vMix. It shows
-  them every 500 ms from what the pipe's reader and a goroutine asking
-  vMix's API every 5 s last got, so the window's thread never waits on
-  either. With a match saved, 30rock starts in the tray; without one, it
+  a Start/Restart button that saves it, and vMix's connection status. It
+  shows the status every 500 ms from what a goroutine asking vMix's API
+  every 5 s last got, so the window's thread never waits on vMix. With a
+  match saved, 30rock starts in the tray; without one, it
   opens its window. The field is a `LineEdit` read as a `uint64`, since a
   `NumberEdit` holds a `float64`.
 - **Build it** with `go generate ./...`, then
@@ -281,8 +278,8 @@ checked again before code relies on them.
   - A walk form disposed after `Application.Exit` panics, so the window,
     which hides rather than close, is left for Windows to destroy as the
     process exits.
-  - A walk `Label` of several lines is clipped, so the instructions and the
-    status lines are each a `TextLabel`, which is never narrower than its
+  - A walk `Label` of several lines is clipped, so the instructions and
+    vMix's status are each a `TextLabel`, which is never narrower than its
     widest line unless its `MinSize` sets a width.
 
 ## Diagnostics

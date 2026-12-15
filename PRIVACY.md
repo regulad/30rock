@@ -6,7 +6,7 @@
 
 ## What 30rock reads
 
-30rock reads srtrelay-sync-frontend's named pipe and vMix's API only on this computer, and accepts no connection from the network.
+30rock asks vMix's API only on this computer, and accepts no connection from the network.
 
 ## What 30rock keeps
 

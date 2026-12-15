@@ -17,9 +17,7 @@ window.
 1. Enter the ID of the Deadlock match that vMix's replays show, and press
    Start/Restart, which saves it. With a match saved, 30rock starts in the
    tray, and opens its window only when you click its icon.
-2. The window's status lines say what 30rock reads: when the frames
-   srtrelay-sync-frontend is handing vMix were rendered, by its clock slide;
-   the match; and vMix's version, from its
+2. The window says whether vMix is answering, with its version, from its
    [Web Controller](https://www.vmix.com/help29/WebController.html) on port
    8088, which has to be on.
 

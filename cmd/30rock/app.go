@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/regulad/30rock/internal/diagnostics"
-	"github.com/regulad/30rock/internal/pipe"
 	"github.com/regulad/30rock/internal/settings"
 	"github.com/regulad/30rock/internal/vmix"
 	"github.com/tailscale/walk"
@@ -37,13 +36,10 @@ type app struct {
 	icons       map[health]*walk.Icon
 	matchEdit   *walk.LineEdit
 	statusLabel *walk.Label
-	pipeLabel   *walk.TextLabel
-	castLabel   *walk.TextLabel
 	vmixLabel   *walk.TextLabel
-	reader      *pipe.Reader
 
-	// Only the UI thread touches these. logged is what the log last said of how
-	// srtrelay-sync-frontend and vMix are, nil until it has said.
+	// Only the UI thread touches these. logged is what the log last said of how vMix is, nil
+	// until it has said.
 	shown  health
 	match  uint64
 	logged *wellness
@@ -63,8 +59,7 @@ func runApp(show, quit windows.Handle, run *diagnostics.Transaction) error {
 	if err != nil {
 		return err
 	}
-	a := &app{match: s.MatchID, reader: pipe.Start()}
-	defer a.reader.Stop()
+	a := &app{match: s.MatchID}
 	if err := a.createIcons(); err != nil {
 		return err
 	}
@@ -175,8 +170,7 @@ func (a *app) createWindow() error {
 			// lines is sized too short, and clipped. Its MinSize lets it wrap at the window's width:
 			// without one, walk keeps it as wide as its widest line.
 			TextLabel{MinSize: Size{Width: width}, Text: "Enter the ID of the Deadlock match that vMix's replays show, " +
-				"and press Start/Restart, which saves it. The lines below show what " + title + " reads: " +
-				"when srtrelay-sync-frontend's frames were rendered, the match's broadcast, and vMix."},
+				"and press Start/Restart, which saves it. The line below says whether vMix's API is answering."},
 			Composite{
 				Layout: HBox{MarginsZero: true},
 				Children: []Widget{
@@ -188,12 +182,9 @@ func (a *app) createWindow() error {
 					HSpacer{},
 				},
 			},
-			GroupBox{
-				Title:  "Status",
-				Layout: Grid{Columns: 2},
+			Composite{
+				Layout: Grid{Columns: 2, MarginsZero: true},
 				Children: []Widget{
-					Label{Text: "srtrelay-sync-frontend"}, TextLabel{AssignTo: &a.pipeLabel, MinSize: Size{Width: 380}},
-					Label{Text: "Broadcast"}, TextLabel{AssignTo: &a.castLabel, MinSize: Size{Width: 380}},
 					Label{Text: "vMix"}, TextLabel{AssignTo: &a.vmixLabel, MinSize: Size{Width: 380}},
 				},
 			},
@@ -321,26 +312,23 @@ func (a *app) restart() {
 
 // refresh shows the status, in the window and the tray.
 func (a *app) refresh() {
-	pipeText, pipeOK := pipeLine(a.reader.Status(), time.Now())
 	a.mu.Lock()
 	v := a.vmix
 	a.mu.Unlock()
 	vmixText, vmixOK := vmixLine(v)
-	a.pipeLabel.SetText(pipeText)
-	a.castLabel.SetText(broadcastLine(a.match))
 	a.vmixLabel.SetText(vmixText)
-	line, h := summarize(a.match, pipeOK, vmixOK)
+	line, h := summarize(a.match, vmixOK)
 	a.statusLabel.SetText(line)
 	a.setHealth(h, line)
-	if now := (wellness{pipe: pipeOK, vmix: vmixOK, vmixAsked: v.asked}); a.logged == nil || *a.logged != now {
+	if now := (wellness{vmix: vmixOK, vmixAsked: v.asked}); a.logged == nil || *a.logged != now {
 		a.logged = &now
-		slog.Info("status", "pipe_ok", pipeOK, "vmix_ok", vmixOK, "vmix_asked", v.asked)
+		slog.Info("status", "vmix_ok", vmixOK, "vmix_asked", v.asked)
 	}
 }
 
-// wellness is whether srtrelay-sync-frontend and vMix are well, and whether vMix's API has been
-// asked yet, which the log says as it changes.
-type wellness struct{ pipe, vmix, vmixAsked bool }
+// wellness is whether vMix is well, and whether its API has been asked yet, which the log says
+// as it changes.
+type wellness struct{ vmix, vmixAsked bool }
 
 func (a *app) setHealth(h health, line string) {
 	a.tray.SetToolTip(title + ": " + line)

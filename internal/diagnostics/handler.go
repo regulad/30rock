@@ -11,8 +11,8 @@ import (
 // Handler hands every record to next, and, while diagnostics are on, reports 30rock's own
 // records at Info and above to Sentry, as srtrelay-sync-frontend's Handler does: an error as an
 // error, and anything less as a breadcrumb. Each goes with its message and with its attributes
-// that are numbers, durations or booleans: its strings and errors may hold paths or what the
-// pipe or vMix answered, so they stay in the log. Other packages' records go only to the log.
+// that are numbers, durations or booleans: its strings and errors may hold paths or what vMix
+// answered, so they stay in the log. Other packages' records go only to the log.
 func Handler(next slog.Handler) slog.Handler {
 	return &handler{next: next}
 }
