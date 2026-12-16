@@ -236,7 +236,7 @@ func (a *app) createWindow() error {
 			// without one, walk keeps it as wide as its widest line.
 			TextLabel{MinSize: Size{Width: width}, Text: "Enter the ID of the Deadlock match that vMix's replays show, " +
 				"and press Start/Restart, which saves it and follows the match from its broadcast. 30rock writes " +
-				"in angles 2, 3 and 4 of the events you mark in Replay what the match did between their in and " +
+				"in angle 1 of the events you mark in Replay what the match did between their in and " +
 				"out points. The lines below say how following the match goes, and whether vMix's API is answering."},
 			Composite{
 				Layout: HBox{MarginsZero: true},

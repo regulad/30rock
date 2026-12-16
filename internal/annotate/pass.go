@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,9 +12,10 @@ import (
 	"github.com/regulad/30rock/internal/vmix"
 )
 
-// firstAngle is the first angle 30rock writes, from 1: angle 1 is the operator's own (AGENTS.md,
-// "Annotating Replay").
-const firstAngle = 2
+// angle is the one angle 30rock writes, which every session has, however many cameras it uses:
+// angle 1, with the annotation's three texts in it, as Parker decided (AGENTS.md, "Annotating
+// Replay").
+const angle = 1
 
 // maxTries is how many times the annotator writes an angle's text that Replay doesn't then show,
 // before it leaves the angle be: vMix answers 200 whether or not the text took, so reading the
@@ -44,19 +46,24 @@ var errNoSlide = errors.New("srtrelay-sync-frontend's pipe hasn't given a clock 
 // 30.0.0.38's ReplaySetEventTextCameraByID changes nothing given its ID.
 var firstEvent sync.Once
 
+// vmixLatency is how long after srtrelay-sync-frontend hands vMix a frame Replay records it: a
+// fixed 150 ms for its SRT input's buffering, as Parker decided (AGENTS.md, "Annotating Replay").
+const vmixLatency = 150 * time.Millisecond
+
 // renderedAt is when the frames Replay recorded at the time of day tod, on or before ref, were
-// rendered: when vMix got them, less the clock slide in effect then. vMix's own latency, its
-// input's SRT latency and decoding, is left out (AGENTS.md, "Annotating Replay").
+// rendered: when srtrelay-sync-frontend handed them to vMix, vmixLatency before, plus the clock
+// slide in effect then, which is negative.
 func renderedAt(tod string, ref time.Time, slides Slides) (time.Time, error) {
 	at, err := vmix.At(tod, ref)
 	if err != nil {
 		return time.Time{}, err
 	}
-	slide, ok := slides.SlideAt(at)
+	handed := at.Add(-vmixLatency)
+	slide, ok := slides.SlideAt(handed)
 	if !ok {
 		return time.Time{}, errNoSlide
 	}
-	return at.Add(slide), nil
+	return handed.Add(slide), nil
 }
 
 // span is the ticks an event's in and out points show, now being Replay's last frame.
@@ -82,8 +89,8 @@ func span(m *match.Match, e vmix.Event, now time.Time, slides Slides) (from, to 
 	return from, to, nil
 }
 
-// texts are the texts of the event's angles from firstAngle, or an error where the broadcast's
-// rows don't cover it, which match.IsOutside tells.
+// texts are the annotation's three texts, which go into angle 1 in order, or an error where the
+// broadcast's rows don't cover the event, which match.IsOutside tells.
 func texts(m *match.Match, e vmix.Event, now time.Time, slides Slides) ([3]string, error) {
 	from, to, err := span(m, e, now, slides)
 	if err != nil {
@@ -151,10 +158,8 @@ func (a *Annotator) pass(ctx context.Context) {
 		a.mu.Lock()
 		a.usage.annotated[e.ID] = true
 		a.mu.Unlock()
-		for i, text := range t {
-			if a.write(ctx, e, firstAngle+i, text, pending) {
-				stuck++
-			}
+		if a.write(ctx, e, angle, strings.Join(t[:], " "), pending) {
+			stuck++
 		}
 	}
 	a.mu.Lock()

@@ -42,9 +42,9 @@ func relayTime(n int64) time.Time {
 }
 
 // replayPoint is the time of day Replay gives a frame of tick n, as an observer saw it TVDelay
-// before the relay had it, rendered, and handed to vMix after slide s.
+// before the relay had it, rendered, handed to vMix after slide s, and recorded vmixLatency after.
 func replayPoint(n int64, s slide) string {
-	return relayTime(n).Add(-match.TVDelay).Add(-time.Duration(s)).Format("15:04:05.00")
+	return relayTime(n).Add(-match.TVDelay).Add(-time.Duration(s)).Add(vmixLatency).Format("15:04:05.00")
 }
 
 // game is a match whose rows cover ticks 1000 to 5000, whose game clock reads 0 at tick 1000.
@@ -88,7 +88,7 @@ func TestSpan(t *testing.T) {
 	const s = slide(-2 * time.Second)
 	// The in point before midnight, the out point after it, and Replay's last frame after both.
 	e := vmix.Event{ID: 2, In: replayPoint(1600, s), Out: replayPoint(3200, s)}
-	if e.In != "23:59:22.00" || e.Out != "00:00:12.00" {
+	if e.In != "23:59:22.15" || e.Out != "00:00:12.15" {
 		t.Fatalf("the event spans %s to %s", e.In, e.Out)
 	}
 	now := relayTime(5000)
@@ -177,8 +177,8 @@ func TestPass(t *testing.T) {
 		vmix.Event{List: 1, ID: 2, In: in, Out: out, Texts: four("the operator's")},
 		// Event 2 again, in another list.
 		vmix.Event{List: 2, ID: 2, In: in, Out: out, Texts: four("the operator's")},
-		// A session of three cameras has no angle 4.
-		vmix.Event{List: 1, ID: 3, In: in, Out: out, Texts: []string{"-", "-", "-"}},
+		// A session of one camera has angle 1 alone.
+		vmix.Event{List: 1, ID: 3, In: in, Out: out, Texts: []string{"-"}},
 		// Before the rows.
 		vmix.Event{List: 1, ID: 4, In: replayPoint(100, s), Out: replayPoint(900, s), Texts: four("-")},
 		// An event whose texts vMix doesn't take.
@@ -189,26 +189,23 @@ func TestPass(t *testing.T) {
 
 	// Event 1, which Replay had at the first pass, is still left alone.
 	a.pass(ctx)
-	want := []string{
-		"2,2,1k0a1o", "2,3,A_Mr. Example!", "2,4,0:18-1:08",
-		"3,2,1k0a1o", "3,3,A_Mr. Example!",
-		"5,2,1k0a1o", "5,3,A_Mr. Example!", "5,4,0:18-1:08",
-	}
+	const line = "1k0a1o A_Mr. Example! 0:18-1:08"
+	want := []string{"2,1," + line, "3,1," + line, "5,1," + line}
 	if got := r.takeWrites(); !slices.Equal(got, want) {
 		t.Errorf("the first pass wrote %q, want %q", got, want)
 	}
 	if st := a.Status(); st.Annotated != 3 || st.Stuck != 0 || st.ReplayErr != nil || st.WriteErr != nil {
 		t.Errorf("status %+v", st)
 	}
-	// Angle 1 stays the operator's.
-	if got := r.events[2].Texts[0]; got != "the operator's" {
-		t.Errorf("angle 1 is %q", got)
+	// Angle 1 takes the annotation, and the other angles stay as they were.
+	if got := r.events[2].Texts; !slices.Equal(got, []string{line, "-", "-", "-"}) {
+		t.Errorf("event 2's angles are %q", got)
 	}
 
 	// What took isn't written again; what didn't is, until maxTries.
 	for i := 2; i <= maxTries; i++ {
 		a.pass(ctx)
-		if got, want := r.takeWrites(), []string{"5,2,1k0a1o", "5,3,A_Mr. Example!", "5,4,0:18-1:08"}; !slices.Equal(got, want) {
+		if got, want := r.takeWrites(), []string{"5,1," + line}; !slices.Equal(got, want) {
 			t.Errorf("pass %d wrote %q, want %q", i, got, want)
 		}
 	}
@@ -216,19 +213,19 @@ func TestPass(t *testing.T) {
 	if got := r.takeWrites(); len(got) != 0 {
 		t.Errorf("the pass after maxTries wrote %q", got)
 	}
-	if st := a.Status(); st.Stuck != 3 {
-		t.Errorf("status %+v, want 3 angles stuck", st)
+	if st := a.Status(); st.Stuck != 1 {
+		t.Errorf("status %+v, want 1 angle stuck", st)
 	}
 	u := a.usageLocked()
-	if u.Written != 5 || u.WriteFailures != 3 || u.Annotated != 3 {
+	if u.Written != 2 || u.WriteFailures != 1 || u.Annotated != 3 {
 		t.Errorf("usage %+v", u)
 	}
 
-	// The operator's edit of an angle of 30rock's is written over at the next pass, and a new
+	// The operator's edit of 30rock's angle is written over at the next pass, and a new
 	// annotation takes the place of an old one.
-	r.events[2].Texts[2] = "someone"
+	r.events[2].Texts[0] = "someone"
 	a.pass(ctx)
-	if got, want := r.takeWrites(), []string{"2,3,A_Mr. Example!"}; !slices.Equal(got, want) {
+	if got, want := r.takeWrites(), []string{"2,1," + line}; !slices.Equal(got, want) {
 		t.Errorf("after the operator's edit, wrote %q, want %q", got, want)
 	}
 }

@@ -4,11 +4,11 @@
 //
 // It spectates the match once, for its broadcast's URL; asks the relay's /sync for its clock;
 // runs the live queries that match names over the broadcast; and every passInterval reads
-// Replay's events and writes the texts of angles 2, 3 and 4 of each one the broadcast's rows
-// cover, where Replay shows other text. Recomputing them at every pass takes in rows that came
-// late. It never writes angle 1, and leaves the events' marks and Replay's position alone, and
-// the events Replay had when it first read them: an event's in and out points have no date, so
-// an event of an earlier day's at the same time of day would otherwise take this match's texts.
+// Replay's events and writes the text of angle 1 of each one the broadcast's rows cover, where
+// Replay shows other text. Recomputing it at every pass takes in rows that came late. It never
+// writes another angle, and leaves the events' marks and Replay's position alone, and the events
+// Replay had when it first read them: an event's in and out points have no date, so an event of
+// an earlier day's at the same time of day would otherwise take this match's text.
 package annotate
 
 import (

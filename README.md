@@ -54,12 +54,20 @@ To annotate your events, 30rock needs:
 
 - srtrelay-sync-frontend running on the same computer, which says how long
   before vMix gets each frame it was rendered;
-- vMix's [Web Controller](https://www.vmix.com/help29/WebController.html)
-  on, on port 8088;
-- a Replay session with four cameras, for all three of the angles it
-  writes: it writes only the angles a session has;
+- vMix's [Web Controller](https://www.vmix.com/help30/WebController.html)
+  on, on port 8088, as vMix ships it;
+- a Replay session, of one camera or more;
 - access to the internet, for the Deadlock API (`api.deadlock-api.com`) and
   Valve's relay, which serves the match's broadcast.
+
+30rock reads and writes Replay's events only through vMix's Web
+Controller, so leave it on, at port 8088, on the Web Controller tab of
+vMix's Settings.
+30rock doesn't log in: if you give the Web Controller a password, tick
+`Allow software on this computer access without login` there too. Where
+30rock's window says the Web Controller isn't answering on port 8088, look
+there first. The installer leaves vMix's settings alone, since vMix keeps
+them for each Windows account.
 
 Closing the window leaves it running in the tray, whose menu quits it.
 `30rock.exe --start` starts it without its window unless it's running, and
@@ -68,29 +76,35 @@ Closing the window leaves it running in the tray, whose menu quits it.
 ## Annotations
 
 30rock fills in the events you mark in Replay, and makes none of its own.
-It leaves an event's in and out points alone, and the text of its first
-angle, which stays yours. In the text of its other angles, it writes what
-the match did between the event's in and out points:
+It leaves an event's in and out points alone, and its other angles. In the
+text of its first angle, which every session has, it writes what the match
+did between the event's in and out points, as three texts separated by
+spaces, such as `2k1a1o A_<name> 12:31-12:45`:
 
-- **Angle 2:** the principal player's kills and assists, and the objectives
+- **First:** the principal player's kills and assists, and the objectives
   their team took, as `2k1a1o`.
-- **Angle 3:** the principal player, with their team: `A_<name>` for Amber
+- **Second:** the principal player, with their team: `A_<name>` for Amber
   (the Hidden King), or `S_<name>` for Sapphire (the Archmother).
-- **Angle 4:** where the event falls on the game clock, from its in point
-  to its out point, as `12:31-12:45`, and `-0:12` before the clock starts.
+- **Third:** where the event falls on the game clock, from its in point to
+  its out point, as `12:31-12:45`, and `-0:12` before the clock starts.
 
 The principal player is whoever dealt the most damage to heroes between the
 in and out points. Where one team took more objectives than the other in
 that span, only that team's players count. A tie goes to the most kills,
-then the most assists. Where nobody counted dealt any damage, angles 2 and 3
+then the most assists. Where nobody counted dealt any damage, the first two
 read `-`.
 
 30rock annotates an event about half a minute after its out point, once
 the match's broadcast has reached it: Valve's broadcast trails the match by
 30 seconds. It keeps the annotation current, so moving the event's in or
-out point rewrites it, and so does changing the text of angle 2, 3 or 4. If
-vMix doesn't take a text after three tries, 30rock leaves that angle, and
-its window says so.
+out point rewrites it, and so does changing the text of angle 1. If vMix
+doesn't take the text after three tries, 30rock leaves it, and its window
+says so.
+
+It lines an event up with the match by when its frames were rendered: when
+srtrelay-sync-frontend handed them to vMix, less its clock slide, and a
+fixed 150 milliseconds before vMix recorded them, for vMix's buffering of
+its SRT inputs.
 
 vMix doesn't address a session's first event by ID, so 30rock leaves it
 unannotated.

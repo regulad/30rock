@@ -248,25 +248,28 @@ checked again before code relies on them.
 
 - **30rock fills in the operator's own events,** as Parker decided, rather
   than making events of its own: it writes what the match did between an
-  event's in and out points into the text of the event's angles 2, 3 and 4,
-  and leaves its marks and Replay's position alone. Each angle's text is a
-  slot, as Parker laid them out:
-  1. The operator's own, which 30rock never writes.
-  2. `XkYaZo`: `X` kills and `Y` assists by the principal player, and `Z`
+  event's in and out points into the text of the event's angle 1, and
+  leaves its marks, its other angles and Replay's position alone. Angle 1
+  is the one angle every session has, of one camera or more, so 30rock
+  writes there alone, as Parker decided, three texts separated by spaces,
+  in the order Parker laid them out (`internal/match`'s `Texts`):
+  1. `XkYaZo`: `X` kills and `Y` assists by the principal player, and `Z`
      objectives that the principal player's team took, between the in and
      out points.
-  3. The principal player, as `A_<name>` for Amber (the Hidden King) or
-     `S_<name>` for Sapphire (the Archmother).
-  4. Where the event falls on the game clock: the clock at the in point and
+  2. The principal player, as `A_<name>` for Amber (the Hidden King) or
+     `S_<name>` for Sapphire (the Archmother). A name can hold spaces.
+  3. Where the event falls on the game clock: the clock at the in point and
      at the out point, each cut to its whole second, as `12:31-12:45`, and
      `-0:12` before the clock starts.
+
+  So angle 1 reads, for example, `2k1a1o A_<name> 12:31-12:45`.
 - **The principal player is whoever dealt the most damage to heroes**
   between the in and out points, as Parker decided: the most
   `m_iHeroDamage` (Deadlock's match state, above). Where one team took more
   objectives than the other in that span, only that team's players count.
   A tie goes to the most kills, then the most assists, then the name. Where
-  no player counted dealt any, angles 2 and 3 read `-`, as an angle vMix
-  never set does, and angle 4 still reads the clock (`internal/match`).
+  no player counted dealt any, the first two texts are `-`, as an angle vMix
+  never set reads, and the third still reads the clock: `- - 12:31-12:45`.
   30rock doesn't know whom an observer's feed shows, since it doesn't
   pair the observers' own data with their video. So a clip of an objective
   names a player of the team that took it, rather than whomever an observer
@@ -289,16 +292,21 @@ checked again before code relies on them.
     players do, as Parker said. So a frame of an observer's feed rendered at
     `t` shows the tick `n` whose `t_real(n)` is `t` (Three clocks, above),
     with `D` taken as 30 s (`match.TVDelay`).
-- **A pitfall: 30rock leaves out vMix's own latency,** its input's SRT
-  latency and decoding, which it doesn't measure, so a span it reads starts
+- **vMix's own latency is taken as a fixed 150 ms,** as Parker decided, for
+  its SRT input's buffering (`vmixLatency`, in `internal/annotate`): Replay
+  records a frame that long after srtrelay-sync-frontend hands it over, so
+  a point's frames were rendered at the point, less 150 ms, plus the slide
+  in effect then.
+- **A pitfall: 30rock doesn't measure vMix's latency,** so where its input's
+  SRT latency and decoding take longer than 150 ms, a span it reads starts
   and ends that much later in the match than the frames show.
 - **An event is annotated once the broadcast's rows cover its out point,**
   about half a minute after it: `D`, the live query's lag behind the relay
   (3.2 s for the controllers' rows, above), and the slide. A pass every 2 s
   (`internal/annotate`) reads Replay's events, computes each covered
-  event's texts again from the rows, and writes an angle only where Replay
-  shows other text there. So the texts follow a change of an event's
-  points, and an operator's change to angle 2, 3 or 4 is written over. The
+  event's text again from the rows, and writes angle 1 only where Replay
+  shows other text there. So the text follows a change of an event's
+  points, and an operator's change to angle 1 is written over. The
   rows cover a span from the latest of the controllers' and the rules' first
   ticks to the controllers' last, since the rules' rows come only as the
   clock changes (`match.Covered`).
@@ -346,8 +354,8 @@ checked again before code relies on them.
     leaves the angle, and the window says so. It answers 500 without a
     `Value`, so 30rock always sends one: an empty text sets an empty text,
     and `-` sets `-`.
-  - Given angles 2, 3 and 4, each took its text, and angle 1 kept its own.
-    30rock writes only the angles an event lists.
+  - Given angle 1, it took its text, and given angles 2, 3 and 4, each took
+    its own, and angle 1 kept its text. 30rock writes angle 1 alone.
 - **A pitfall: Replay's first event can't be named.** Given ID 0, vMix
   30.0.0.38's `ReplaySetEventTextCameraByID` answers 200 and changes
   nothing. 30rock leaves event 0 unannotated, as Parker decided, rather than
@@ -552,6 +560,19 @@ The installer's own diagnostics are under The installer, below.
   version replaces an older one, and an older one refuses to install over a
   newer. It refuses an Arm PC and a processor without AVX2
   (`CheckProcessor`), and leaves `%LOCALAPPDATA%\30rock` alone.
+- **It leaves vMix's settings alone,** as Parker decided. vMix's Web
+  Controller, which serves the API 30rock reads and writes, "is turned on by
+  default" (<https://www.vmix.com/help30/WebController.html>, read
+  2026-12-15), and answered on port 8088 with no setup in vMix 30.0.0.38
+  (`vmix.psm1`). vMix keeps its settings in .NET's per-user settings, a
+  `user.config` for each Windows account, each vMix version and each folder
+  vMix is installed in
+  (`%LOCALAPPDATA%\StudioCoast_Pty_Ltd\vMix64.exe_Url_*\<version>\`), which
+  holds the Web Controller's settings only once its Settings window has
+  saved them, and which vMix rewrites whole as it does. So `README.md` tells
+  the operator to leave the Web Controller on, and, with a password, to
+  tick `Allow software on this computer access without login`, since 30rock
+  doesn't log in.
 - **A running copy quits first,** as srtrelay-sync-frontend's does:
   `QuitFrontend`, an immediate action just before `InstallValidate`, sets
   `Local\30rock.quit`, as `--quit` does, and waits up to 15 s for the copies
