@@ -262,18 +262,30 @@ checked again before code relies on them.
      `-0:12` before the clock starts.
 
   So angle 1 reads, for example, `2k1a1o;A_<name>;12:31-12:45`.
-- **The principal player is whoever dealt the most damage to heroes**
-  between the in and out points, as Parker decided: the most
-  `m_iHeroDamage` (Deadlock's match state, above). Where one team took more
-  objectives than the other in that span, only that team's players count.
-  A tie goes to the most kills, then the most assists, then the name. Where
-  no player counted dealt any, the first two sections are `-`, as an angle
-  vMix never set reads, and the third still reads the clock:
-  `-;-;12:31-12:45`.
+- **The principal player** is chosen over the span between the in and out
+  points, as Parker decided (`principal`, in `internal/match`):
+  1. The team in focus is the one that took more objectives, or else the
+     one whose players got more kills, or else both, where they got as many
+     or none.
+  2. Of its players, those who got a kill or an assist count where any did,
+     whatever damage they dealt, and even where nobody got a kill, and all
+     of them otherwise.
+  3. The principal player is whichever of those dealt the most damage to
+     heroes, the most `m_iHeroDamage` (Deadlock's match state, above). A
+     tie goes to the most kills, then the most assists, then the name.
+
+  The objectives only decide the team. `Z` is how many the principal
+  player's team took, whoever killed them, a trooper included. Where nobody
+  in focus got a kill or an assist or dealt damage, the first two sections
+  are `-`, as an angle vMix never set reads, and the third still reads the
+  clock: `-;-;12:31-12:45`.
   30rock doesn't know whom an observer's feed shows, since it doesn't
   pair the observers' own data with their video. So a clip of an objective
   names a player of the team that took it, rather than whomever an observer
   happened to follow. `README.md` says so for the operator, as Parker asked.
+  The heuristic has room for improvement, as Parker said: one that takes
+  state from the observer, such as whom its camera follows, could name the
+  player a clip shows.
 - **An event's moment in the match** comes through three clocks:
   - The event's in and out points are positions on Replay's recording
     timeline, which is this computer's time of day when Replay recorded
@@ -291,7 +303,9 @@ checked again before code relies on them.
   - The observers that a custom match adds see the match live, as its
     players do, as Parker said. So a frame of an observer's feed rendered at
     `t` shows the tick `n` whose `t_real(n)` is `t` (Three clocks, above),
-    with `D` taken as 30 s (`match.TVDelay`).
+    with `D` taken as 30 s (`match.TVDelay`). So 30rock works only with a
+    custom match's observers, never with a match spectated any other way,
+    as Parker said, and `README.md` tells the operator.
 - **vMix's own latency is taken as a fixed 150 ms,** as Parker decided, for
   its SRT input's buffering (`vmixLatency`, in `internal/annotate`): Replay
   records a frame that long after srtrelay-sync-frontend hands it over, so

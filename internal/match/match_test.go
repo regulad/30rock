@@ -285,6 +285,80 @@ func TestAnnotate(t *testing.T) {
 	}
 }
 
+func TestPrincipalWithKills(t *testing.T) {
+	type did struct {
+		name                   string
+		team                   int64
+		damage, kills, assists int64
+	}
+	// A trooper's kill of a Sapphire walker, which Amber takes, and of an Amber guardian, which
+	// Sapphire takes: an objective counts for the team that took it, whoever killed it.
+	amberTakes := map[string]any{"tick": 1500, "entity_killed": 300, "entity_killed_class": 29, "entity_killer": 3080, "objective_team": Sapphire}
+	sapphireTakes := map[string]any{"tick": 1500, "entity_killed": 301, "entity_killed_class": 5, "entity_killer": 3080, "objective_team": Amber}
+	for _, c := range []struct {
+		why     string
+		players []did
+		bosses  []map[string]any
+		want    [2]string
+	}{
+		{"a kill and no objective: the killing team's players with a kill or an assist, by damage",
+			[]did{{"Tank", Amber, 900, 0, 0}, {"Killer", Amber, 100, 1, 0}, {"Helper", Amber, 300, 0, 1}, {"Big", Sapphire, 1000, 0, 0}},
+			nil, [2]string{"0k1a0o", "A_Helper"}},
+		{"a kill without hero damage still counts",
+			[]did{{"Big", Sapphire, 1000, 0, 0}, {"Killer", Amber, 0, 1, 0}},
+			nil, [2]string{"1k0a0o", "A_Killer"}},
+		{"the team with more kills, though another dealt more damage",
+			[]did{{"A1", Amber, 100, 1, 0}, {"A2", Amber, 200, 1, 1}, {"S1", Sapphire, 900, 1, 0}},
+			nil, [2]string{"1k1a0o", "A_A2"}},
+		{"as many kills on each team: either team's players with a kill or an assist",
+			[]did{{"Tank", Amber, 900, 0, 0}, {"A1", Amber, 200, 1, 0}, {"S1", Sapphire, 400, 1, 0}},
+			nil, [2]string{"1k0a0o", "S_S1"}},
+		{"an assist without a kill counts too",
+			[]did{{"Helper", Amber, 100, 0, 1}, {"Big", Sapphire, 900, 0, 0}},
+			nil, [2]string{"0k1a0o", "A_Helper"}},
+		{"an objective puts its team in focus, though the other got more kills, and its players with a kill count",
+			[]did{{"Tank", Sapphire, 900, 0, 0}, {"Killer", Sapphire, 100, 1, 0}, {"Big", Amber, 1000, 2, 0}},
+			[]map[string]any{sapphireTakes}, [2]string{"1k0a1o", "S_Killer"}},
+		{"an objective's team where none of its players got a kill or an assist: its most damage",
+			[]did{{"Tank", Amber, 500, 0, 0}, {"Low", Amber, 100, 0, 0}, {"S1", Sapphire, 900, 1, 0}},
+			[]map[string]any{amberTakes}, [2]string{"0k0a1o", "A_Tank"}},
+		{"nobody got a kill or an assist, or dealt hero damage",
+			[]did{{"A1", Amber, 0, 0, 0}, {"S1", Sapphire, 0, 0, 0}},
+			[]map[string]any{amberTakes}, [2]string{None, None}},
+	} {
+		m := New()
+		syncs(m, 32, 2, -1)
+		for _, r := range [][]byte{rules(t, 1000, false, "0700000000000000", 0, 1000), rules(t, 2000, false, "0700000000000000", 0, 1000)} {
+			if err := m.AddRules(r); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i, p := range c.players {
+			index := int64(i + 1)
+			for _, r := range [][]byte{
+				controller(t, 1000, index, p.name, p.team, 100+index, 0, 0, 0),
+				controller(t, 2000, index, p.name, p.team, 100+index, p.damage, p.kills, p.assists),
+			} {
+				if err := m.AddController(r); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		for _, b := range c.bosses {
+			if err := m.AddBoss(row(t, b)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		a, err := m.Annotate(1000, 2000)
+		if err != nil {
+			t.Fatalf("%s: %v", c.why, err)
+		}
+		if got := a.Texts(); [2]string{got[0], got[1]} != c.want {
+			t.Errorf("%s: %q, want %q", c.why, got, c.want)
+		}
+	}
+}
+
 func TestTiebreak(t *testing.T) {
 	for _, c := range []struct {
 		s, o        stats

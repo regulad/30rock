@@ -54,6 +54,7 @@ To annotate your events, 30rock needs:
 
 - srtrelay-sync-frontend running on the same computer, which says how long
   before vMix gets each frame it was rendered;
+- a Deadlock custom game, filmed through the observers it adds;
 - vMix's [Web Controller](https://www.vmix.com/help30/WebController.html)
   on, on port 8088, as vMix ships it;
 - a Replay session;
@@ -68,6 +69,11 @@ vMix's Settings.
 30rock's window says the Web Controller isn't answering on port 8088, look
 there first. The installer leaves vMix's settings alone, since vMix keeps
 them for each Windows account.
+
+30rock works only with a custom game's spectating: the observers that a
+custom game adds see the match live, as its players do, and 30rock lines
+their video up with the match on that basis. It doesn't work with any other
+spectating of a match, such as a public match watched in the game.
 
 Closing the window leaves it running in the tray, whose menu quits it.
 `30rock.exe --start` starts it without its window unless it's running, and
@@ -88,11 +94,22 @@ as three sections separated by semicolons, such as
 - **Third:** where the event falls on the game clock, from its in point to
   its out point, as `12:31-12:45`, and `-0:12` before the clock starts.
 
-The principal player is whoever dealt the most damage to heroes between the
-in and out points. Where one team took more objectives than the other in
-that span, only that team's players count. A tie goes to the most kills,
-then the most assists. Where nobody counted dealt any damage, the first two
-read `-`.
+30rock picks the principal player from what happened between the in and out
+points:
+
+1. It focuses on the team that took more objectives. Where neither did, it
+   focuses on the team that got more kills, and where both got as many, or
+   none, on both teams.
+2. Of the players in focus, those who got a kill or an assist count,
+   whatever damage they dealt, and even where nobody got a kill. Where none
+   of them did, all of them count.
+3. The principal player is whichever of those dealt the most damage to
+   heroes. A tie goes to the most kills, then the most assists, then the
+   name.
+
+The objectives only decide the team in focus, and the count in the first
+section is the team's, whoever killed them. Where nobody in focus got a kill
+or an assist or dealt damage, the first two sections read `-`.
 
 30rock annotates an event about half a minute after its out point, once
 the match's broadcast has reached it: Valve's broadcast trails the match by

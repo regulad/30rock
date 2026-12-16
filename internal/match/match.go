@@ -195,7 +195,7 @@ func IsOutside(err error) bool { return errors.Is(err, errOutside) }
 
 // Annotation is what the match did over a span of its ticks (AGENTS.md, "Annotating Replay").
 type Annotation struct {
-	// Principal is the principal player, nil if nobody that counts dealt hero damage in the span.
+	// Principal is the principal player, nil where principal finds none.
 	Principal *Player
 	// Kills and Assists are the principal player's in the span, and Objectives what their team
 	// took in it.
@@ -234,27 +234,50 @@ func (m *Match) Annotate(from, to int64) (Annotation, error) {
 	return a, nil
 }
 
-// principal is the player who dealt the most hero damage from tick from to tick to, of the team
-// that took more objectives in that span where one did, and of both otherwise, with what they
-// did in it; or nil where none of them dealt hero damage in it. A tie goes to the one with more
-// kills, then more assists, then the name that sorts first.
+// principal is the principal player from tick from to tick to, with what they did in that span,
+// as Parker decided (AGENTS.md, "Annotating Replay"). The team in focus is the one that took more
+// objectives, or else the one that got more kills, or else both. Of its players, those who got a
+// kill or an assist count where any did, and all of them otherwise, and the principal player is
+// whichever of those dealt the most hero damage. It's nil where nobody got a kill or an assist and
+// nobody dealt hero damage. A tie goes to the one with more kills, then more assists, then the
+// name that sorts first.
 func (m *Match) principal(from, to int64, taken map[int64]int64) (*player, stats) {
-	teams := []int64{Amber, Sapphire}
-	if taken[Amber] > taken[Sapphire] {
-		teams = []int64{Amber}
-	} else if taken[Sapphire] > taken[Amber] {
-		teams = []int64{Sapphire}
-	}
-	var best *player
-	var bestStats stats
+	did := map[*player]stats{}
+	kills := map[int64]int64{}
 	for _, p := range m.players {
-		if !slices.Contains(teams, p.team) {
+		if p.team != Amber && p.team != Sapphire {
 			continue
 		}
 		// From the totals before the span's first tick, so that what the player did at that tick
 		// counts, as an objective taken at it does.
 		d := p.at(to).minus(p.at(from - 1))
-		if d.damage <= 0 {
+		did[p] = d
+		kills[p.team] += d.kills
+	}
+	teams := []int64{Amber, Sapphire}
+	switch {
+	case taken[Amber] > taken[Sapphire]:
+		teams = []int64{Amber}
+	case taken[Sapphire] > taken[Amber]:
+		teams = []int64{Sapphire}
+	case kills[Amber] > kills[Sapphire]:
+		teams = []int64{Amber}
+	case kills[Sapphire] > kills[Amber]:
+		teams = []int64{Sapphire}
+	}
+	involved := false
+	for p, d := range did {
+		if slices.Contains(teams, p.team) && (d.kills > 0 || d.assists > 0) {
+			involved = true
+		}
+	}
+	var best *player
+	var bestStats stats
+	for p, d := range did {
+		if !slices.Contains(teams, p.team) {
+			continue
+		}
+		if involved && d.kills == 0 && d.assists == 0 || !involved && d.damage <= 0 {
 			continue
 		}
 		if best == nil || d.better(bestStats, p.name, best.name) {
