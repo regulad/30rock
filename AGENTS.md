@@ -248,28 +248,28 @@ checked again before code relies on them.
 
 - **30rock fills in the operator's own events,** as Parker decided, rather
   than making events of its own: it writes what the match did between an
-  event's in and out points into the text of the event's angle 1, and
-  leaves its marks, its other angles and Replay's position alone. Angle 1
-  is the one angle every session has, of one camera or more, so 30rock
-  writes there alone, as Parker decided, three texts separated by spaces,
-  in the order Parker laid them out (`internal/match`'s `Texts`):
+  event's in and out points into the text of the event's angle 1, as Parker
+  decided, and leaves its marks and Replay's position alone. The text is
+  three sections separated by semicolons, in the order Parker laid them out
+  (`internal/match`'s `Texts`):
   1. `XkYaZo`: `X` kills and `Y` assists by the principal player, and `Z`
      objectives that the principal player's team took, between the in and
      out points.
   2. The principal player, as `A_<name>` for Amber (the Hidden King) or
-     `S_<name>` for Sapphire (the Archmother). A name can hold spaces.
+     `S_<name>` for Sapphire (the Archmother).
   3. Where the event falls on the game clock: the clock at the in point and
      at the out point, each cut to its whole second, as `12:31-12:45`, and
      `-0:12` before the clock starts.
 
-  So angle 1 reads, for example, `2k1a1o A_<name> 12:31-12:45`.
+  So angle 1 reads, for example, `2k1a1o;A_<name>;12:31-12:45`.
 - **The principal player is whoever dealt the most damage to heroes**
   between the in and out points, as Parker decided: the most
   `m_iHeroDamage` (Deadlock's match state, above). Where one team took more
   objectives than the other in that span, only that team's players count.
   A tie goes to the most kills, then the most assists, then the name. Where
-  no player counted dealt any, the first two texts are `-`, as an angle vMix
-  never set reads, and the third still reads the clock: `- - 12:31-12:45`.
+  no player counted dealt any, the first two sections are `-`, as an angle
+  vMix never set reads, and the third still reads the clock:
+  `-;-;12:31-12:45`.
   30rock doesn't know whom an observer's feed shows, since it doesn't
   pair the observers' own data with their video. So a clip of an objective
   names a player of the team that took it, rather than whomever an observer
@@ -354,8 +354,7 @@ checked again before code relies on them.
     leaves the angle, and the window says so. It answers 500 without a
     `Value`, so 30rock always sends one: an empty text sets an empty text,
     and `-` sets `-`.
-  - Given angle 1, it took its text, and given angles 2, 3 and 4, each took
-    its own, and angle 1 kept its text. 30rock writes angle 1 alone.
+  - Given angle 1, it took its text.
 - **A pitfall: Replay's first event can't be named.** Given ID 0, vMix
   30.0.0.38's `ReplaySetEventTextCameraByID` answers 200 and changes
   nothing. 30rock leaves event 0 unannotated, as Parker decided, rather than

@@ -56,7 +56,7 @@ To annotate your events, 30rock needs:
   before vMix gets each frame it was rendered;
 - vMix's [Web Controller](https://www.vmix.com/help30/WebController.html)
   on, on port 8088, as vMix ships it;
-- a Replay session, of one camera or more;
+- a Replay session;
 - access to the internet, for the Deadlock API (`api.deadlock-api.com`) and
   Valve's relay, which serves the match's broadcast.
 
@@ -76,10 +76,10 @@ Closing the window leaves it running in the tray, whose menu quits it.
 ## Annotations
 
 30rock fills in the events you mark in Replay, and makes none of its own.
-It leaves an event's in and out points alone, and its other angles. In the
-text of its first angle, which every session has, it writes what the match
-did between the event's in and out points, as three texts separated by
-spaces, such as `2k1a1o A_<name> 12:31-12:45`:
+It leaves an event's in and out points alone. In the text of its first
+angle, it writes what the match did between the event's in and out points,
+as three sections separated by semicolons, such as
+`2k1a1o;A_<name>;12:31-12:45`:
 
 - **First:** the principal player's kills and assists, and the objectives
   their team took, as `2k1a1o`.

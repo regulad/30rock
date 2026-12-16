@@ -177,7 +177,6 @@ func TestPass(t *testing.T) {
 		vmix.Event{List: 1, ID: 2, In: in, Out: out, Texts: four("the operator's")},
 		// Event 2 again, in another list.
 		vmix.Event{List: 2, ID: 2, In: in, Out: out, Texts: four("the operator's")},
-		// A session of one camera has angle 1 alone.
 		vmix.Event{List: 1, ID: 3, In: in, Out: out, Texts: []string{"-"}},
 		// Before the rows.
 		vmix.Event{List: 1, ID: 4, In: replayPoint(100, s), Out: replayPoint(900, s), Texts: four("-")},
@@ -189,7 +188,7 @@ func TestPass(t *testing.T) {
 
 	// Event 1, which Replay had at the first pass, is still left alone.
 	a.pass(ctx)
-	const line = "1k0a1o A_Mr. Example! 0:18-1:08"
+	const line = "1k0a1o;A_Mr. Example!;0:18-1:08"
 	want := []string{"2,1," + line, "3,1," + line, "5,1," + line}
 	if got := r.takeWrites(); !slices.Equal(got, want) {
 		t.Errorf("the first pass wrote %q, want %q", got, want)
@@ -197,7 +196,7 @@ func TestPass(t *testing.T) {
 	if st := a.Status(); st.Annotated != 3 || st.Stuck != 0 || st.ReplayErr != nil || st.WriteErr != nil {
 		t.Errorf("status %+v", st)
 	}
-	// Angle 1 takes the annotation, and the other angles stay as they were.
+	// Angle 1 takes the annotation.
 	if got := r.events[2].Texts; !slices.Equal(got, []string{line, "-", "-", "-"}) {
 		t.Errorf("event 2's angles are %q", got)
 	}

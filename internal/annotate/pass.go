@@ -12,10 +12,12 @@ import (
 	"github.com/regulad/30rock/internal/vmix"
 )
 
-// angle is the one angle 30rock writes, which every session has, however many cameras it uses:
-// angle 1, with the annotation's three texts in it, as Parker decided (AGENTS.md, "Annotating
-// Replay").
+// angle is the one angle 30rock writes, as Parker decided: angle 1, with the annotation's three
+// texts in it (AGENTS.md, "Annotating Replay").
 const angle = 1
+
+// separator is what goes between the annotation's texts, as Parker decided.
+const separator = ";"
 
 // maxTries is how many times the annotator writes an angle's text that Replay doesn't then show,
 // before it leaves the angle be: vMix answers 200 whether or not the text took, so reading the
@@ -158,7 +160,7 @@ func (a *Annotator) pass(ctx context.Context) {
 		a.mu.Lock()
 		a.usage.annotated[e.ID] = true
 		a.mu.Unlock()
-		if a.write(ctx, e, angle, strings.Join(t[:], " "), pending) {
+		if a.write(ctx, e, angle, strings.Join(t[:], separator), pending) {
 			stuck++
 		}
 	}
@@ -170,8 +172,7 @@ func (a *Annotator) pass(ctx context.Context) {
 	a.mu.Unlock()
 }
 
-// write writes text to the event's angle where Replay shows other text there, and the session
-// has the angle: the events list an angle's text only where the session has that many cameras.
+// write writes text to the event's angle where Replay lists the angle and shows other text there.
 // vMix answers 200 whether or not the text took, so what Replay shows at the next pass is the
 // check: write keeps in pending what it wrote and how many times, and leaves the angle be after
 // maxTries, which it reports.
