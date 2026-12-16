@@ -732,3 +732,8 @@ The installer's own diagnostics are under The installer, below.
   and Codebook; `.gitignore` keeps the rest of `.vscode/` out.
 - **`test/measure/`** holds the measuring scripts (above), and
   **`test/sandbox/`** the installer's test (The installer, above).
+- **`screenshots/`** holds `README.md`'s image, `replay-annotated.jpg`,
+  which Parker made from a test in a custom game, as a JPEG under the
+  500 KB that `check-added-large-files` allows. 30rock has no screenshots of
+  vMix in operation that a script takes, as srtrelay-sync-frontend's
+  `test/screenshots` does, as Parker decided.

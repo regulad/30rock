@@ -4,6 +4,8 @@ Annotates the clips of vMix's Replay with the events of the Deadlock match
 they show, read from Valve's spectator broadcast and lined up with when each
 frame was rendered.
 
+![vMix's Replay, whose events 30rock annotated with the principal player's kills, assists and objectives, the player, and the game clock](screenshots/replay-annotated.jpg)
+
 Works with vMix, on the machine that runs it, beside
 [srtrelay-sync-frontend](https://github.com/regulad/srtrelay-sync-frontend),
 which says when the frames going into vMix were rendered.
