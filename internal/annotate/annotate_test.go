@@ -105,8 +105,13 @@ func TestSpan(t *testing.T) {
 	}
 	// An event before the rows: outside them.
 	early := vmix.Event{ID: 3, In: replayPoint(100, s), Out: replayPoint(900, s)}
-	if _, err := texts(m, early, now, s); !match.IsOutside(err) {
+	if _, err := texts(m, early, now, s); !match.IsEarly(err) {
 		t.Errorf("an event before the rows: %v", err)
+	}
+	// An event past the rows: outside them, but not early.
+	late := vmix.Event{ID: 4, In: replayPoint(4800, s), Out: replayPoint(5400, s)}
+	if _, err := texts(m, late, now, s); !match.IsOutside(err) || match.IsEarly(err) {
+		t.Errorf("an event past the rows: %v", err)
 	}
 }
 
@@ -237,7 +242,114 @@ func TestPassWithoutSlide(t *testing.T) {
 	a.pass(context.Background())
 	r.events = []vmix.Event{{ID: 2, In: replayPoint(1600, 0), Out: replayPoint(3200, 0), Texts: []string{"-", "-", "-", "-"}}}
 	a.pass(context.Background())
-	if got := r.takeWrites(); len(got) != 0 {
-		t.Errorf("wrote %q without a slide", got)
+	if got, want := r.takeWrites(), []string{"2,1," + Pending}; !slices.Equal(got, want) {
+		t.Errorf("without a slide, wrote %q, want %q", got, want)
+	}
+}
+
+// extend adds the controllers' rows from tick 5100 to tick to, so that the rows cover the match
+// to there.
+func extend(t *testing.T, m *match.Match, to int64) {
+	t.Helper()
+	for tick := int64(5100); tick <= to; tick += 100 {
+		for _, row := range []string{
+			`{"tick":%d,"entity_index":1,"m_iszPlayerName":"Mr. Example!","m_iTeamNum":2,"m_hHeroPawn":15499318,` +
+				`"m_PlayerDataGlobal__m_iHeroDamage":400,"m_PlayerDataGlobal__m_iPlayerKills":1,"m_PlayerDataGlobal__m_iPlayerAssists":0}`,
+			`{"tick":%d,"entity_index":2,"m_iszPlayerName":"Bot, Jr.","m_iTeamNum":3,"m_hHeroPawn":1769537,` +
+				`"m_PlayerDataGlobal__m_iHeroDamage":200,"m_PlayerDataGlobal__m_iPlayerKills":0,"m_PlayerDataGlobal__m_iPlayerAssists":0}`,
+		} {
+			if err := m.AddController(fmt.Appendf(nil, row, tick)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func TestPending(t *testing.T) {
+	const s = slide(-2 * time.Second)
+	four := func(first string) []string { return []string{first, "-", "-", "-"} }
+	// An earlier annotator's Pending, which Replay had at the first pass, and which the rows
+	// cover.
+	covered := vmix.Event{List: 1, ID: 1, In: replayPoint(1600, s), Out: replayPoint(3200, s), Texts: four(Pending)}
+	r := &replay{now: relayTime(5600), events: []vmix.Event{covered}}
+	a := newAnnotator(154493121, "http://relay/tv/1", nil, s, r)
+	a.m = game(t)
+	ctx := context.Background()
+	a.pass(ctx)
+	const line = "1k0a1o;A_Mr. Example!;0:18-1:08"
+	if got, want := r.takeWrites(), []string{"1,1," + line}; !slices.Equal(got, want) {
+		t.Errorf("the first pass wrote %q, want %q", got, want)
+	}
+
+	r.mu.Lock()
+	r.events = append(r.events,
+		// Past the rows' last tick, which they may yet cover.
+		vmix.Event{List: 1, ID: 2, In: replayPoint(4800, s), Out: replayPoint(5400, s), Texts: four("-")},
+		// Before the rows' first tick, which they never will cover.
+		vmix.Event{List: 1, ID: 3, In: replayPoint(100, s), Out: replayPoint(900, s), Texts: four("-")},
+		vmix.Event{List: 1, ID: 4, In: replayPoint(100, s), Out: replayPoint(900, s), Texts: four(Pending)},
+		// The session's first event, which vMix can't name.
+		vmix.Event{List: 1, ID: 0, In: replayPoint(4800, s), Out: replayPoint(5400, s), Texts: four("-")},
+	)
+	r.mu.Unlock()
+	a.pass(ctx)
+	if got, want := r.takeWrites(), []string{"2,1," + Pending, "4,1,-"}; !slices.Equal(got, want) {
+		t.Errorf("the second pass wrote %q, want %q", got, want)
+	}
+	if st := a.Status(); st.Annotated != 1 || st.Stuck != 0 {
+		t.Errorf("status %+v", st)
+	}
+
+	// The operator's tag of an event that reads Pending is written over, as an annotation is.
+	r.events[1].Texts[0] = "the operator's"
+	a.pass(ctx)
+	if got, want := r.takeWrites(), []string{"2,1," + Pending}; !slices.Equal(got, want) {
+		t.Errorf("after the operator's tag, wrote %q, want %q", got, want)
+	}
+
+	// The rows reach event 2's out point, and its annotation takes the place of Pending.
+	extend(t, a.m, 5600)
+	a.pass(ctx)
+	if got, want := r.takeWrites(), []string{"2,1,0k0a0o;A_Mr. Example!;1:58-2:17"}; !slices.Equal(got, want) {
+		t.Errorf("once the rows cover it, wrote %q, want %q", got, want)
+	}
+	if u := a.usageLocked(); u.Written != 1 || u.Annotated != 2 {
+		t.Errorf("usage %+v, want 1 annotation written of 2", u)
+	}
+}
+
+func TestPendingEnded(t *testing.T) {
+	const s = slide(-2 * time.Second)
+	r := &replay{now: relayTime(5600)}
+	a := newAnnotator(154493121, "http://relay/tv/1", nil, s, r)
+	a.m = game(t)
+	ctx := context.Background()
+	a.pass(ctx)
+	r.events = []vmix.Event{{List: 1, ID: 2, In: replayPoint(4800, s), Out: replayPoint(5400, s), Texts: []string{"-"}}}
+	a.pass(ctx)
+	if got, want := r.takeWrites(), []string{"2,1," + Pending}; !slices.Equal(got, want) {
+		t.Errorf("before the end, wrote %q, want %q", got, want)
+	}
+	// With no queries, every one has read the broadcast to its end, past which no rows come.
+	a.streams = nil
+	a.pass(ctx)
+	if got, want := r.takeWrites(), []string{"2,1,-"}; !slices.Equal(got, want) {
+		t.Errorf("after the end, wrote %q, want %q", got, want)
+	}
+}
+
+func TestRelease(t *testing.T) {
+	four := func(first string) []string { return []string{first, "-", "-", "-"} }
+	r := &replay{events: []vmix.Event{
+		{List: 1, ID: 0, Texts: four(Pending)},
+		{List: 1, ID: 1, Texts: four(Pending)},
+		{List: 2, ID: 1, Texts: four(Pending)},
+		{List: 1, ID: 2, Texts: four("1k0a1o;A_Mr. Example!;0:18-1:08")},
+		{List: 1, ID: 3, Texts: four("the operator's")},
+		{List: 1, ID: 4, Texts: four(Pending)},
+	}}
+	newAnnotator(1, "http://relay/tv/1", nil, noSlide{}, r).Release()
+	if got, want := r.takeWrites(), []string{"1,1,-", "4,1,-"}; !slices.Equal(got, want) {
+		t.Errorf("Release wrote %q, want %q", got, want)
 	}
 }

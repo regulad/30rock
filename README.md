@@ -122,6 +122,14 @@ out point rewrites it, and so does changing the text of angle 1. If vMix
 doesn't take the text after three tries, 30rock leaves it, and its window
 says so.
 
+Until then, angle 1 reads `PENDING`, from when 30rock first reads the event,
+within 2 seconds of your marking it: don't tag it yourself, since 30rock
+would write over the tag. Where 30rock finds it can't annotate an event
+after all, since the event falls before what it read of the broadcast, or
+past the broadcast's end, it writes `-` back, as vMix shows an angle never
+set. Stop, and quitting 30rock, write `-` back to the events still
+`PENDING` too, while Start/Restart takes them up again.
+
 It lines an event up with the match by when its frames were rendered: when
 srtrelay-sync-frontend handed them to vMix, less its clock slide, and a
 fixed 150 milliseconds before vMix recorded them, for vMix's buffering of
@@ -131,12 +139,12 @@ vMix doesn't address a session's first event by ID, so 30rock leaves it
 unannotated.
 
 30rock annotates only the events you mark while it follows the match. It
-leaves alone the events Replay already had when it started following: an
-event's in and out points have no date, so an event of an earlier day's at
-the same time of day would otherwise take this match's texts. What it reads
-of the broadcast starts about a minute before it starts following, and
-Valve's relay keeps the broadcast's start for only a few minutes, so start
-following before the match does. Start/Restart
+leaves alone the events Replay already had when it started following, but
+those that read `PENDING`: an event's in and out points have no date, so an
+event of an earlier day's at the same time of day would otherwise take this
+match's texts. What it reads of the broadcast starts about a minute before
+it starts following, and Valve's relay keeps the broadcast's start for only
+a few minutes, so start following before the match does. Start/Restart
 follows the match from that point on, and leaves the events already
 annotated as they are.
 

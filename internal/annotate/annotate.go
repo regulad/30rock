@@ -4,11 +4,12 @@
 //
 // It spectates the match once, for its broadcast's URL; asks the relay's /sync for its clock;
 // runs the live queries that match names over the broadcast; and every passInterval reads
-// Replay's events and writes the text of angle 1 of each one the broadcast's rows cover, where
-// Replay shows other text. Recomputing it at every pass takes in rows that came late. It leaves
-// the events' marks and Replay's position alone, and the events Replay had when it first read
-// them: an event's in and out points have no date, so an event of an earlier day's at the same
-// time of day would otherwise take this match's text.
+// Replay's events and writes the text of angle 1 of each one the broadcast's rows cover, and
+// Pending into each they may yet, where Replay shows other text. Recomputing it at every pass
+// takes in rows that came late. It leaves the events' marks and Replay's position alone, and the
+// events Replay had when it first read them, but those that read Pending: an event's in and out
+// points have no date, so an event of an earlier day's at the same time of day would otherwise
+// take this match's text.
 package annotate
 
 import (
@@ -104,8 +105,8 @@ type Annotator struct {
 	// tries is what the annotator wrote to each angle that Replay didn't show at the last pass.
 	tries map[angleKey]tries
 
-	// existing is the events Replay had at the first pass that read them, nil until then, which
-	// the annotator leaves alone. Only pass touches it.
+	// existing is the events Replay had at the first pass that read them, but those that read
+	// Pending, nil until then, which the annotator leaves alone. Only pass touches it.
 	existing map[eventKey]bool
 }
 

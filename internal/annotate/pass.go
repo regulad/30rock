@@ -19,6 +19,19 @@ const angle = 1
 // separator is what goes between the annotation's texts, as Parker decided.
 const separator = ";"
 
+// Pending is what angle 1 of an event reads while the annotator waits for the broadcast's rows to
+// cover it, as Parker decided, so that the operator doesn't tag an event that 30rock will write
+// over. An event that reads it is 30rock's, which an annotator takes up though Replay had it at
+// its first pass (AGENTS.md, "Annotating Replay").
+const Pending = "PENDING"
+
+// unset is the text of an angle that was never set, which the annotator writes in place of
+// Pending where it won't annotate the event after all.
+const unset = "-"
+
+// releaseTimeout is how long Release waits on vMix's API.
+const releaseTimeout = 5 * time.Second
+
 // maxTries is how many times the annotator writes an angle's text that Replay doesn't then show,
 // before it leaves the angle be: vMix answers 200 whether or not the text took, so reading the
 // events back is the only check.
@@ -41,8 +54,11 @@ func (vmixReplay) SetEventText(ctx context.Context, id, angle int, text string) 
 }
 
 // errNoSlide is why an event isn't annotated before srtrelay-sync-frontend's pipe has given a
-// slide.
-var errNoSlide = errors.New("srtrelay-sync-frontend's pipe hasn't given a clock slide")
+// slide, and errNoSync why it isn't before the relay's /sync has answered.
+var (
+	errNoSlide = errors.New("srtrelay-sync-frontend's pipe hasn't given a clock slide")
+	errNoSync  = errors.New("the relay's /sync hasn't answered")
+)
 
 // firstEvent is logged once a run, as the annotator first leaves event 0 unannotated: vMix
 // 30.0.0.38's ReplaySetEventTextCameraByID changes nothing given its ID.
@@ -85,7 +101,7 @@ func span(m *match.Match, e vmix.Event, now time.Time, slides Slides) (from, to 
 	}
 	var ok bool
 	if from, ok = m.TickAt(renderedIn); !ok {
-		return 0, 0, errors.New("the relay's /sync hasn't answered")
+		return 0, 0, errNoSync
 	}
 	to, _ = m.TickAt(renderedOut)
 	return from, to, nil
@@ -105,6 +121,37 @@ func texts(m *match.Match, e vmix.Event, now time.Time, slides Slides) ([3]strin
 	return a.Texts(), nil
 }
 
+// text is what angle 1 of the event is to read: its annotation where the broadcast's rows cover
+// it, and Pending where they may yet. It's false where they never will, which are those whose in
+// point comes before the rows' first tick, those whose out point comes after the rows' last once
+// the broadcast has ended, and those whose points don't read as times.
+func (a *Annotator) text(e vmix.Event, now time.Time, ended bool) (string, bool) {
+	t, err := texts(a.m, e, now, a.slides)
+	switch {
+	case err == nil:
+		return strings.Join(t[:], separator), true
+	case errors.Is(err, errNoSlide), errors.Is(err, errNoSync), match.IsOutside(err) && !match.IsEarly(err) && !ended:
+		return Pending, true
+	}
+	return "", false
+}
+
+// reads reports whether angle 1 of the event reads text.
+func reads(e vmix.Event, text string) bool {
+	return len(e.Texts) >= angle && e.Texts[angle-1] == text
+}
+
+// ended reports whether every query has read the broadcast to its end, so that no more rows will
+// come.
+func (a *Annotator) ended() bool {
+	for _, s := range a.streams {
+		if !s.Status().Ended {
+			return false
+		}
+	}
+	return true
+}
+
 // tries is the text the annotator last wrote to an angle, how many times it has written it
 // without Replay showing it after, and whether it has left the angle be.
 type tries struct {
@@ -113,8 +160,9 @@ type tries struct {
 	stuck bool
 }
 
-// pass annotates each of Replay's events that the broadcast's rows cover, except those Replay
-// had at the first pass that read them.
+// pass annotates each of Replay's events that the broadcast's rows cover, and marks Pending each
+// that they may yet, except those Replay had at the first pass that read them. Where it finds
+// that the rows never will cover an event that reads Pending, it writes unset back.
 func (a *Annotator) pass(ctx context.Context) {
 	events, err := a.replay.Events(ctx)
 	var now time.Time
@@ -136,9 +184,13 @@ func (a *Annotator) pass(ctx context.Context) {
 	if a.existing == nil {
 		a.existing = map[eventKey]bool{}
 		for _, e := range events {
-			a.existing[eventKey{e.ID, e.In, e.Out}] = true
+			// One that reads Pending is an earlier annotator's, which this one takes up.
+			if !reads(e, Pending) {
+				a.existing[eventKey{e.ID, e.In, e.Out}] = true
+			}
 		}
 	}
+	ended := a.ended()
 	annotated, stuck := 0, 0
 	seen := map[int]bool{}
 	pending := map[angleKey]tries{}
@@ -148,19 +200,23 @@ func (a *Annotator) pass(ctx context.Context) {
 			continue
 		}
 		seen[e.ID] = true
-		t, err := texts(a.m, e, now, a.slides)
-		if err != nil {
-			continue
-		}
 		if e.ID == 0 {
 			firstEvent.Do(func() { slog.Warn("vMix can't name Replay's first event, which 30rock leaves unannotated") })
 			continue
 		}
-		annotated++
-		a.mu.Lock()
-		a.usage.annotated[e.ID] = true
-		a.mu.Unlock()
-		if a.write(ctx, e, angle, strings.Join(t[:], separator), pending) {
+		text, ok := a.text(e, now, ended)
+		switch {
+		case !ok && reads(e, Pending):
+			text = unset
+		case !ok:
+			continue
+		case text != Pending:
+			annotated++
+			a.mu.Lock()
+			a.usage.annotated[e.ID] = true
+			a.mu.Unlock()
+		}
+		if a.write(ctx, e, angle, text, pending) {
 			stuck++
 		}
 	}
@@ -185,7 +241,8 @@ func (a *Annotator) write(ctx context.Context, e vmix.Event, angle int, text str
 	defer a.mu.Unlock()
 	last := a.tries[key]
 	if e.Texts[angle-1] == text {
-		if last.text == text && last.n > 0 {
+		// Only an annotation counts as written, never Pending or unset.
+		if last.text == text && last.n > 0 && text != Pending && text != unset {
 			a.usage.written++
 		}
 		return false
@@ -218,4 +275,33 @@ func (a *Annotator) write(ctx context.Context, e vmix.Event, angle int, text str
 	}
 	a.status.WriteErr = err
 	return false
+}
+
+// Release writes unset back to angle 1 of each of Replay's events that reads Pending, once Stop
+// has stopped the annotator, since nothing will annotate them: stopping following releases them,
+// while Restart leaves them to the next annotator, which takes them up. It writes each once, and
+// doesn't read them back.
+func (a *Annotator) Release() {
+	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
+	defer cancel()
+	events, err := a.replay.Events(ctx)
+	if err != nil {
+		// vMix's exit quits 30rock, so its API being gone by now is no trouble.
+		slog.Info("couldn't read Replay's events to release those pending", "error", err)
+		return
+	}
+	released := 0
+	seen := map[int]bool{}
+	for _, e := range events {
+		if seen[e.ID] || e.ID == 0 || !reads(e, Pending) {
+			continue
+		}
+		seen[e.ID] = true
+		if err := a.replay.SetEventText(ctx, e.ID, angle, unset); err != nil {
+			slog.Warn("releasing an event still pending failed", "error", err)
+			return
+		}
+		released++
+	}
+	slog.Info("released the events still pending", "events", released)
 }

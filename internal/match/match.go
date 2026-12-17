@@ -187,11 +187,19 @@ func (m *Match) covered() (first, last int64, ok bool) {
 	return max(c.first, r.first, m.rules[0].tick), c.last, true
 }
 
-// errOutside is why a span the rows don't cover isn't annotated.
-var errOutside = errors.New("the broadcast's rows don't cover the span")
+// errOutside is why a span the rows don't cover isn't annotated, and errEarly why one that starts
+// before their first tick isn't, which they never will cover.
+var (
+	errOutside = errors.New("the broadcast's rows don't cover the span")
+	errEarly   = fmt.Errorf("%w: it starts before their first tick", errOutside)
+)
 
 // IsOutside reports whether err is Annotate's for a span the rows don't cover.
 func IsOutside(err error) bool { return errors.Is(err, errOutside) }
+
+// IsEarly reports whether err is Annotate's for a span that starts before the rows' first tick,
+// which they never will cover: later rows only extend them onward.
+func IsEarly(err error) bool { return errors.Is(err, errEarly) }
 
 // Annotation is what the match did over a span of its ticks (AGENTS.md, "Annotating Replay").
 type Annotation struct {
@@ -211,7 +219,7 @@ type Player struct {
 }
 
 // Annotate is what the match did from tick from to tick to, both included, or errOutside where
-// the rows don't cover them.
+// the rows don't cover them, errEarly where they start after from.
 func (m *Match) Annotate(from, to int64) (Annotation, error) {
 	if to < from {
 		return Annotation{}, fmt.Errorf("the span ends at tick %d, before it starts at %d", to, from)
@@ -219,7 +227,10 @@ func (m *Match) Annotate(from, to int64) (Annotation, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	first, last, ok := m.covered()
-	if !ok || from < first || to > last {
+	switch {
+	case ok && from < first:
+		return Annotation{}, errEarly
+	case !ok || to > last:
 		return Annotation{}, errOutside
 	}
 	var a Annotation

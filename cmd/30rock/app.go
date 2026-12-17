@@ -121,14 +121,15 @@ func runApp(show, quit windows.Handle, run *diagnostics.Transaction, start bool)
 	run.Set("window_shown", a.mw.Visible())
 	run.End(diagnostics.OK)
 	application.Run()
-	a.stopFollowing()
+	a.stopFollowing(true)
 	return nil
 }
 
 // follow starts following the match, after stopping following any. Each run of the annotator is
 // one of the usage statistics (AGENTS.md, "Diagnostics"), which stopFollowing ends.
 func (a *app) follow() {
-	a.stopFollowing()
+	// The events still pending are the next annotator's, which takes them up, unless none follows.
+	a.stopFollowing(a.match == 0)
 	if a.match == 0 {
 		return
 	}
@@ -139,12 +140,16 @@ func (a *app) follow() {
 }
 
 // stopFollowing stops the annotator, if one runs, and ends its usage statistic with what it
-// counted, as srtrelay-sync-frontend's endUsage ends its sources'.
-func (a *app) stopFollowing() {
+// counted, as srtrelay-sync-frontend's endUsage ends its sources'. With release, it writes the
+// events still pending back to what they read before.
+func (a *app) stopFollowing(release bool) {
 	if a.annotator == nil {
 		return
 	}
 	u := a.annotator.Stop()
+	if release {
+		a.annotator.Release()
+	}
 	if b := a.annotator.Broadcast(); b != "" {
 		a.broadcasts[a.annotator.Match()] = b
 	}
@@ -328,7 +333,7 @@ func (a *app) endSession(lParam uintptr) {
 		"logoff", lParam&win.ENDSESSION_LOGOFF != 0,
 		"closeapp", lParam&win.ENDSESSION_CLOSEAPP != 0,
 		"critical", lParam&win.ENDSESSION_CRITICAL != 0)
-	a.stopFollowing()
+	a.stopFollowing(true)
 	diagnostics.Stop()
 	walk.App().Exit(0)
 }
@@ -386,13 +391,14 @@ func (a *app) restart() {
 	a.refresh()
 }
 
-// stop stops following the match, which Start/Restart follows again from the start.
+// stop stops following the match, which Start/Restart follows again from the start, and releases
+// the events still pending, which nothing will annotate.
 func (a *app) stop() {
 	if a.annotator == nil {
 		return
 	}
 	slog.Info("stopping following the match")
-	a.stopFollowing()
+	a.stopFollowing(true)
 	a.refresh()
 }
 

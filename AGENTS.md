@@ -324,10 +324,23 @@ checked again before code relies on them.
   rows cover a span from the latest of the controllers' and the rules' first
   ticks to the controllers' last, since the rules' rows come only as the
   clock changes (`match.Covered`).
+- **Until then, angle 1 reads `PENDING`** (`Pending`, in
+  `internal/annotate`), as Parker decided, so that the operator doesn't tag
+  an event that 30rock would write over. The pass writes it to each event
+  whose rows may still come: one it can't yet place on the relay's clock,
+  for want of a slide or of `/sync`'s answer, and one past the rows' last
+  tick before the broadcast ends. The rows never cover an event whose in
+  point comes before their first tick (`match.IsEarly`), or whose out point
+  comes after their last once every query has read the broadcast to its
+  end, so such an event that reads `PENDING` gets `-` back, as an angle
+  vMix never set reads. Stop, and quitting, write `-` back to every event
+  still `PENDING` (`Release`), while Restart leaves them to the next
+  annotator, which takes them up.
 - **30rock leaves alone the events Replay had at its first read of them**
-  (`existing`, in `internal/annotate`): an event's in and out points have no
-  date, so in a session kept across days, an event of an earlier day's at
-  the same time of day would take this match's texts. They're known by
+  (`existing`, in `internal/annotate`), but those that read `PENDING`, which
+  an earlier annotator marked: an event's in and out points have no date,
+  so in a session kept across days, an event of an earlier day's at the
+  same time of day would take this match's texts. They're known by
   their ID and points, so a session opened later, whose events are new,
   is annotated. A query's rows start about a minute before following
   starts (`D` and the 8 fragments it starts behind), so few events marked
@@ -527,10 +540,10 @@ The installer's own diagnostics are under The installer, below.
   whether the broadcast's URL was known at the start and had at the end,
   and how often spectating failed; how often the relay answered, and its
   `tps`; each query's streams and rows, and whether the broadcast ended;
-  whether the pipe gave a slide; and how many events were annotated, and
-  texts written and failed. Its status is `failed_precondition` where it
-  never had the URL, and `internal_error` where a panic stopped any of its
-  work.
+  whether the pipe gave a slide; and how many events were annotated, how
+  many annotations Replay took, never `PENDING`, and how many writes
+  failed. Its status is `failed_precondition` where it never
+  had the URL, and `internal_error` where a panic stopped any of its work.
 <!-- LTeX: rules-=UPPERCASE_SENTENCE_START -->
 - **The end of Windows' session ends the run:** Windows sends
   `WM_ENDSESSION` to 30rock's window as the session ends, and Restart

@@ -25,8 +25,8 @@ type Usage struct {
 	// opened and how many rows they gave, repeats included.
 	Opens []int
 	Rows  []int64
-	// Annotated is how many of Replay's events the rows covered, Written how many texts were
-	// written, and WriteFailures how many writes failed.
+	// Annotated is how many of Replay's events the rows covered, Written how many annotations
+	// Replay took, never Pending, and WriteFailures how many writes failed.
 	Annotated, Written, WriteFailures int
 	// Panicked is whether a panic stopped any of the annotator's work.
 	Panicked bool
