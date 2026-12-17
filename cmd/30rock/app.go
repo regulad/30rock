@@ -267,7 +267,7 @@ func (a *app) createWindow() error {
 					HSpacer{},
 					// CC BY 4.0's attribution, which README.md gives in full.
 					LinkLabel{
-						Text: `Icon: <a href="https://fontawesome.com/icons/clapperboard">Font Awesome</a>, ` +
+						Text: `Icon: <a href="https://fontawesome.com/icons/person-skating">Font Awesome</a>, ` +
 							`<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>`,
 						OnLinkActivated: func(link *walk.LinkLabelLink) { openURL(link.URL()) },
 					},

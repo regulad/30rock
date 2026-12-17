@@ -28,9 +28,10 @@ func TestInked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Read from the path itself: the board runs from x 0 to 512, and from its top at y 64 to its
-	// bottom at y 448.
-	if want := (box{0, 64, 512, 384}); ink != want {
+	// Read from the path itself: the skater runs from the trailing skate's curve, whose leftmost
+	// point is at x 8.05, to the head's right at x 480 (a circle of radius 56 about (424, 56)), and
+	// from the head's top at y 0 to the leading skate's blade at y 512.
+	if want := (box{8, 0, 472, 512}); ink != want {
 		t.Errorf("inked = %+v, want %+v", ink, want)
 	}
 }
@@ -46,10 +47,10 @@ func TestRender(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The inked part is 4 wide by 3 high, so it spans the square's width, and leaves an eighth
-		// of its height empty above and below, the edge's pixels taking part of it.
-		margin := float64(size) / 8
-		want := image.Rect(0, int(math.Floor(margin)), size, int(math.Ceil(float64(size)-margin)))
+		// The inked part is 472 wide by 512 high, so it spans the square's height, and leaves 20
+		// 512ths of its width empty on the left and the right, the edge's pixels taking part of it.
+		margin := float64(size) * 20 / 512
+		want := image.Rect(int(math.Floor(margin)), 0, int(math.Ceil(float64(size)-margin)), size)
 		if drawn := bounds(img); drawn != want {
 			t.Errorf("%d px: drawn on %v, want %v", size, drawn, want)
 		}
@@ -61,7 +62,9 @@ func TestRender(t *testing.T) {
 				}
 			}
 		}
-		if share := float64(solid) / float64(size*size); share < 0.2 || share > 0.8 {
+		// The skater's strokes are thin: solid in its color, they cover 11% of the square at 16 px,
+		// where the edges' pixels are the most of it, and more at larger sizes.
+		if share := float64(solid) / float64(size*size); share < 0.08 || share > 0.8 {
 			t.Errorf("%d px: %.0f%% of the square is the icon's color", size, share*100)
 		}
 		if corner := img.RGBAAt(0, 0); corner != (color.RGBA{}) {
@@ -79,7 +82,7 @@ func TestFramed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(b, []byte(`viewBox="0 64 512 384"`)) || !bytes.Contains(b, []byte(`fill="#1f6feb"`)) ||
+	if !bytes.Contains(b, []byte(`viewBox="8 0 472 512"`)) || !bytes.Contains(b, []byte(`fill="#1f6feb"`)) ||
 		bytes.Contains(b, []byte("currentColor")) {
 		t.Errorf("framed = %s", b)
 	}
@@ -89,10 +92,10 @@ func TestFramed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	icon.SetTarget(0, 0, 512, 384)
+	icon.SetTarget(0, 0, 472, 512)
 	img := image.NewRGBA(image.Rect(0, 0, 600, 600))
 	icon.Draw(rasterx.NewDasher(600, 600, rasterx.NewScannerGV(600, 600, img, img.Bounds())), 1)
-	if drawn := bounds(img); drawn != image.Rect(0, 0, 512, 384) {
+	if drawn := bounds(img); drawn != image.Rect(0, 0, 472, 512) {
 		t.Errorf("drawn on %v", drawn)
 	}
 }

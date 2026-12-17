@@ -1,4 +1,4 @@
-// Command icons draws 30rock's icons, Font Awesome Free's clapperboard in the colors below: one
+// Command icons draws 30rock's icons, Font Awesome Free's person-skating in the colors below: one
 // ICO file each for go-winres, which builds them into the program (main.go's go:generate lines,
 // and winres/winres.json), and app.svg, which README.md shows. It's srtrelay-sync-frontend's
 // command of the same name, drawing another icon.
@@ -23,13 +23,13 @@ import (
 	"github.com/tc-hib/winres"
 )
 
-// svg is Font Awesome Free 7.3.1's svgs/solid/clapperboard.svg, byte for byte, from
+// svg is Font Awesome Free 7.3.1's svgs/solid/person-skating.svg, byte for byte, from
 // FortAwesome/Font-Awesome at 14c65a3747d0f3b751f15831fc719236aea8729d, the tag 7.3.1 (Git's
-// blob b68a16a9596a8156a5081374fe15170301f9a401). Font Awesome Free's icons are under CC BY 4.0
+// blob 049a9c270fb48c60f973af90929bcf14bfce3b47). Font Awesome Free's icons are under CC BY 4.0
 // (its LICENSE.txt), and the file carries its attribution in a comment. It fills its one path
 // with currentColor, which the icons below replace with their own.
 //
-//go:embed clapperboard.svg
+//go:embed person-skating.svg
 var svg []byte
 
 // appColor is the program's own icon's, a blue that shows on light backgrounds and dark ones.
@@ -90,8 +90,8 @@ func parse(svg []byte) (*oksvg.SvgIcon, error) {
 	return oksvg.ReadIconStream(bytes.NewReader(svg), oksvg.StrictErrorMode)
 }
 
-// inked is the part of the SVG's plane that its path covers, to the unit. It isn't the SVG's
-// viewBox: the clapperboard leaves 64 units of it empty above and below.
+// inked is the part of the SVG's plane that its path covers, to the unit, which an icon may not
+// fill to its viewBox's edges.
 func inked() (box, error) {
 	icon, err := parse(colored(appColor))
 	if err != nil {

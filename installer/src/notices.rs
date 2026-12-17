@@ -60,7 +60,7 @@ const OWN_MODULE: &str = "github.com/regulad/30rock";
 
 /// Font Awesome's icon, byte for byte (`icons/main.go`), whose comment is
 /// its attribution.
-const ICON: &str = "cmd/30rock/icons/clapperboard.svg";
+const ICON: &str = "cmd/30rock/icons/person-skating.svg";
 
 const INTRO: &str = "\
 30rock and its installer's custom actions are built with the following
@@ -239,10 +239,10 @@ fn frontend(root: &Path) -> Result<Vec<kit::Component>> {
         .and_then(|rest| rest.split_whitespace().next())
         .ok_or_else(|| format!("{ICON}: no version in its comment"))?;
     components.push(kit::Component {
-        name: "Font Awesome Free's clapperboard icon".to_owned(),
+        name: "Font Awesome Free's person-skating icon".to_owned(),
         version: version.to_owned(),
         license: "CC-BY-4.0".to_owned(),
-        source: "https://fontawesome.com/icons/clapperboard".to_owned(),
+        source: "https://fontawesome.com/icons/person-skating".to_owned(),
         text: format!(
             "{comment}\n\n30rock draws this icon in colors of its own, for its program and the states of its \
              window. The license: https://creativecommons.org/licenses/by/4.0/"

@@ -204,7 +204,7 @@ Free software, under the GNU Affero General Public License, version 3 or (at
 your option) any later version ([`LICENSE.md`](LICENSE.md)).
 
 The icon is Font Awesome Free 7.3.1's
-[`clapperboard`](https://fontawesome.com/icons/clapperboard), copyright 2026
+[`person-skating`](https://fontawesome.com/icons/person-skating), copyright 2026
 Fonticons, Inc., under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 30rock draws it in
 colors of its own, and frames the copy at the top of this page to the whole

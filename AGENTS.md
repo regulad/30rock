@@ -436,10 +436,12 @@ checked again before code relies on them.
   later release on the same day, as srtrelay-sync-frontend's is:
   `winres.json`'s `ProductVersion`, which `version()` reads and
   `winres_test.go` holds the other three versions to.
-- **The icon is Font Awesome Free's `clapperboard`,** as Parker chose it,
-  used as srtrelay-sync-frontend uses its own, under CC BY 4.0:
-  `README.md` gives the attribution, and the window's footer links it.
-  `icons/clapperboard.svg` is Font Awesome's file byte for byte, at the
+- **The icon is Font Awesome Free's `person-skating`,** as Parker chose it,
+  for the rink at Rockefeller Plaza, and since it's more distinctive than
+  the clapperboard it replaced. It's used as srtrelay-sync-frontend uses its
+  own, under CC BY 4.0: `README.md` gives the attribution, and the window's
+  footer links it.
+  `icons/person-skating.svg` is Font Awesome's file byte for byte, at the
   commit `icons/main.go` names, which the whitespace hooks leave alone
   (`.pre-commit-config.yaml`). `icons/` draws it in a color for the program
   and one for each of the states in `status.go` (`health`):
@@ -448,8 +450,8 @@ checked again before code relies on them.
     by their IDs in `winres.json`, and Windows picks the size for each place
     and scale.
   - `icons/app.svg`, which `README.md` shows, framed to where the path is
-    inked, since the clapperboard leaves the top and bottom eighths of its
-    `viewBox` empty: the one file `go generate` writes that git keeps, since
+    inked, since an icon may not fill its `viewBox` to the edges: the one
+    file `go generate` writes that git keeps, since
     GitHub shows only what's committed. CI fails where it isn't what
     `go generate` writes.
 - **One copy runs on the computer,** as srtrelay-sync-frontend's does: a
