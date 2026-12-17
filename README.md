@@ -6,6 +6,8 @@ frame was rendered.
 
 ![vMix's Replay, whose events 30rock annotated with the principal player's kills, assists and objectives, the player, and the game clock](screenshots/replay-annotated.jpg)
 
+![30rock's window, following no match yet, with vMix answering](screenshots/window-idle.png)
+
 Works with vMix, on the machine that runs it, beside
 [srtrelay-sync-frontend](https://github.com/regulad/srtrelay-sync-frontend),
 which says when the frames going into vMix were rendered.
@@ -45,8 +47,6 @@ vMix tasks too.
 
 30rock opens its window as it starts, and runs in the tray once you close
 it: click its icon to open the window again.
-
-![30rock's window, following no match yet, with vMix answering](screenshots/window-idle.png)
 
 1. Enter the ID of the Deadlock match that vMix's replays show, and press
    Start/Restart, which saves it and starts following the match. 30rock
