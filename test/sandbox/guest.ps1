@@ -1,8 +1,9 @@
-# What install.ps1 runs on, as the sandbox's signed-in user, in Windows
-# PowerShell 5.1. Copied from srtrelay-sync-frontend's (test/sandbox/guest.ps1
-# in regulad/srtrelay-sync-frontend), without its clock probe or its
-# screenshots, and finding 30rock by its quit event, since it has no pipe. The
-# window helpers are ChronoTV's (test/sandbox/guest.ps1 in regulad/ChronoTV).
+# What install.ps1 and shots.ps1 run on, as the sandbox's signed-in user, in
+# Windows PowerShell 5.1. Copied from srtrelay-sync-frontend's
+# (test/sandbox/guest.ps1 in regulad/srtrelay-sync-frontend), without its clock
+# probe, finding 30rock by its quit event, since it has no pipe, and with a
+# stand-in for vMix's API, for 30rock's window. The window helpers are
+# ChronoTV's (test/sandbox/guest.ps1 in regulad/ChronoTV).
 
 $ErrorActionPreference = 'Stop'
 $out = 'C:\out'
@@ -40,6 +41,7 @@ public static class Win {
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")]
     static extern IntPtr SendMessageText(IntPtr hwnd, uint msg, IntPtr wParam, StringBuilder lParam);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT value, int size);
+    [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr hwnd);
 
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
@@ -90,6 +92,23 @@ public static class Win {
         return GetForegroundWindow() == hwnd;
     }
 
+    // Gives a control of another thread's window the keyboard's focus, which
+    // SetFocus does only while this thread shares that thread's input, as
+    // srtrelay-sync-frontend's screenshots do (test/screenshots/shots.ps1).
+    // Returns whether the control has it.
+    public static bool Focus(IntPtr hwnd) {
+        uint pid;
+        uint theirs = GetWindowThreadProcessId(hwnd, out pid);
+        uint mine = GetCurrentThreadId();
+        if (!AttachThreadInput(mine, theirs, true)) return false;
+        try {
+            SetFocus(hwnd);
+        } finally {
+            AttachThreadInput(mine, theirs, false);
+        }
+        return true;
+    }
+
     // WM_GETTEXT, which reads a control's text in another process, where
     // GetWindowText reads only a window's caption.
     public static string Text(IntPtr hwnd) {
@@ -125,6 +144,33 @@ function Save-Screen([string] $Name) {
     } catch {
         "no screenshot ${Name}: $_"
     }
+}
+
+# A window as it's drawn, as $Name.png in C:\out: brought to the front, with
+# the pointer off it and without keyboard cues (focus rectangles and
+# underlined access keys), as someone using a mouse sees it. The sandbox draws
+# its screen whether or not anything shows its window.
+function Save-Window([IntPtr] $Window, [string] $Name) {
+    if (-not [Win]::Activate($Window)) { "$Name isn't in the foreground, so it may be drawn inactive" }
+    [Win]::SetCursorPos(0, 0) | Out-Null
+    # UIS_SET, UISF_HIDEFOCUS | UISF_HIDEACCEL: WM_CHANGEUISTATE to the
+    # window, and WM_UPDATEUISTATE to each control, in case a dialog keeps the
+    # first from them. A control takes the state without drawing itself
+    # again, so all of them are drawn again (RDW_INVALIDATE | RDW_ERASE |
+    # RDW_ALLCHILDREN | RDW_UPDATENOW).
+    $hide = [IntPtr]0x30001
+    [Win]::SendMessage($Window, 0x0127, $hide, [IntPtr]::Zero) | Out-Null
+    foreach ($c in [Win]::Children($Window)) { [Win]::SendMessage($c, 0x0128, $hide, [IntPtr]::Zero) | Out-Null }
+    [Win]::RedrawWindow($Window, [IntPtr]::Zero, [IntPtr]::Zero, 0x0185) | Out-Null
+    Start-Sleep -Milliseconds 500
+    $r = [Win]::Frame($Window)
+    $size = New-Object Drawing.Size ($r.Right - $r.Left), ($r.Bottom - $r.Top)
+    $bmp = New-Object Drawing.Bitmap $size.Width, $size.Height
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $size)
+    $bmp.Save("$out\$Name.png", [Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+    "$Name.png: $($size.Width) x $($size.Height)" | Out-Host
 }
 
 # A control's text as it reads: without its access key's ampersand or the
@@ -273,6 +319,45 @@ function Install-FakeVMix {
 # Starts the stand-in, for $Seconds at most.
 function Start-FakeVMix([int] $Seconds = 600) {
     Start-Process $VMixExe -PassThru -WindowStyle Hidden -ArgumentList '-n', $Seconds, '127.0.0.1'
+}
+
+# A stand-in for vMix's API, which the stand-in above doesn't serve: what
+# vMix's Web Controller answers at /api, on its default port, with only what
+# 30rock reads of it (State in internal/vmix/api.go), the version and edition
+# internal/vmix's test reads (api_test.go). Anything else is a 404. It runs as
+# a job, which Stop-Job ends, and answers once this returns it.
+$FakeVMixVersion = '30.0.0.38'
+$FakeVMixEdition = '4K'
+function Start-FakeVMixApi {
+    $xml = "<vmix><version>$FakeVMixVersion</version><edition>$FakeVMixEdition</edition></vmix>"
+    $job = Start-Job -ArgumentList $xml -ScriptBlock {
+        param([string] $Xml)
+        $listener = New-Object Net.HttpListener
+        $listener.Prefixes.Add('http://127.0.0.1:8088/')
+        $listener.Start()
+        $body = [Text.Encoding]::UTF8.GetBytes($Xml)
+        while ($true) {
+            $c = $listener.GetContext()
+            if ($c.Request.Url.AbsolutePath.TrimEnd('/') -eq '/api') {
+                $c.Response.ContentType = 'text/xml; charset=utf-8'
+                $c.Response.OutputStream.Write($body, 0, $body.Length)
+            } else {
+                $c.Response.StatusCode = 404
+            }
+            $c.Response.Close()
+        }
+    }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        try {
+            $answer = (New-Object Net.WebClient).DownloadString('http://127.0.0.1:8088/api')
+            if ($answer -eq $xml) { return $job }
+        } catch {}
+        if ($job.State -ne 'Running') { throw "the stand-in for vMix's API ended: $(Receive-Job $job 2>&1)" }
+        Start-Sleep -Milliseconds 500
+    } while ($sw.Elapsed.TotalSeconds -lt 30)
+    Stop-Job $job
+    throw "the stand-in for vMix's API didn't answer in 30 s"
 }
 
 # The tasks in 30rock's folder, by name.

@@ -630,6 +630,11 @@ The installer's own diagnostics are under The installer, below.
   choices in `HKLM\SOFTWARE\30rock`, which `CheckVMix` reads back at a repair
   or upgrade, and `RemoveVMix` deletes the tasks on removal, not an
   upgrade's.
+- **The tasks wait for vMix, not srtrelay-sync-frontend,** as Parker
+  decided: srtrelay-sync-frontend's short-lived copies (`--start` from its
+  vMix task, `--quit`, and a second copy that opens the running one's
+  window) start and exit the same program, so a task on its exit would
+  quit 30rock whenever one of them exits.
 - **Remove's "Disable auditing (not recommended)" turns that auditing off,**
   as srtrelay-sync-frontend's does, as Parker decided (`DisableAuditing`,
   `DISABLEAUDITING=1`): both subcategories, on removal, not an upgrade's.
@@ -674,9 +679,10 @@ The installer's own diagnostics are under The installer, below.
   upgrades that one, and checks that the older refuses to install over the
   newer. Its help says how. The MSI it installs has to be named as the
   builder names it, since it reads the version from the name. It shares
-  `host.ps1` on the host with `stop.ps1`, which stops what an interrupted
-  run left, and `guest.ps1` in the sandbox; `hidden-desktop.ps1` makes the
-  desktop it runs on.
+  `host.ps1` on the host with `screenshots.ps1` (Screenshots, below) and
+  `stop.ps1`, which stops what an interrupted run of either left, and
+  `guest.ps1` in the sandbox with `shots.ps1`; `hidden-desktop.ps1` makes
+  the desktop they run on.
 - **`.github/workflows/build.yml` builds, signs and releases it,** as
   srtrelay-sync-frontend's does:
   - Building and signing are separate jobs, and only the signing jobs reach
@@ -695,6 +701,35 @@ The installer's own diagnostics are under The installer, below.
     (Sentry's term) to `production`.
   - The jobs that compile read `check.yml`'s caches, under one key
     (`shared-key`), and save none.
+
+## Screenshots
+
+- **`screenshots/` holds what `test/sandbox/screenshots.ps1` takes,** beside
+  `replay-annotated.jpg`, which Parker made from a test in a custom game, as
+  a JPEG under the 500 KB that `check-added-large-files` allows. `README.md`
+  shows `replay-annotated.jpg` and `window-idle.png`, and pages elsewhere,
+  such as a post on regulad.net, use the rest. A change to what they show
+  takes them again. The script's help says what it does, step by step.
+- **No script takes vMix's,** as Parker decided: `replay-annotated.jpg` is
+  the one picture of vMix, so nothing here takes vMix's output as
+  srtrelay-sync-frontend's `test/screenshots` does.
+- **They come from a fresh Windows Sandbox,** as srtrelay-sync-frontend's
+  installer pages do, out of sight as `run.ps1` runs: `installer-vmix.png`,
+  `installer-done.png`, `window-idle.png` and `installer-maintenance.png`.
+  `shots.ps1` installs the MSI through its pages beside `install.ps1`'s
+  stand-in for vMix, saves 30rock's window as Done opens it, idle, on a
+  profile with no match saved, then opens setup again for Repair. Each is
+  copied from the sandbox's own screen, which the sandbox draws even while
+  nothing shows its window, brought to the front and without keyboard cues
+  (`Save-Window` in `guest.ps1`, ChronoTV's). Everything in the sandbox runs
+  elevated, so Install shows no UAC shield.
+- **The window's vMix line is green from a stand-in for vMix's API,** as
+  Parker decided: a job that answers `/api` at `127.0.0.1:8088` with the
+  version and edition `internal/vmix`'s test reads, 30.0.0.38 (4K)
+  (`Start-FakeVMixApi` in `guest.ps1`). The keyboard's focus goes to
+  Start/Restart, as in srtrelay-sync-frontend's `window-running.png`, since
+  the match's field hides its example ID while it has the focus: walk sets
+  its cue banner with `EM_SETCUEBANNER`'s `wParam` false.
 
 ## Measuring
 
@@ -756,9 +791,7 @@ The installer's own diagnostics are under The installer, below.
 - **`.vscode/ltex.dictionary.en-US.txt`** is the project's words, for LTeX+
   and Codebook; `.gitignore` keeps the rest of `.vscode/` out.
 - **`test/measure/`** holds the measuring scripts (above), and
-  **`test/sandbox/`** the installer's test (The installer, above).
-- **`screenshots/`** holds `README.md`'s image, `replay-annotated.jpg`,
-  which Parker made from a test in a custom game, as a JPEG under the
-  500 KB that `check-added-large-files` allows. 30rock has no screenshots of
-  vMix in operation that a script takes, as srtrelay-sync-frontend's
-  `test/screenshots` does, as Parker decided.
+  **`test/sandbox/`** the installer's test (The installer, above) and the
+  script that takes the screenshots.
+- **`screenshots/`** holds `README.md`'s images and the others that pages
+  elsewhere use (Screenshots, above).

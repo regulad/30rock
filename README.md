@@ -46,6 +46,8 @@ vMix tasks too.
 30rock opens its window as it starts, and runs in the tray once you close
 it: click its icon to open the window again.
 
+![30rock's window, following no match yet, with vMix answering](screenshots/window-idle.png)
+
 1. Enter the ID of the Deadlock match that vMix's replays show, and press
    Start/Restart, which saves it and starts following the match. 30rock
    follows a match only once you press it, even with one saved.
@@ -178,6 +180,8 @@ cargo run --locked -p _30rock-msi
 installed through its pages, repaired, and removed, with a stand-in for vMix
 whose start and exit open and close 30rock. Its help
 (`Get-Help test/sandbox/run.ps1 -Full`) says how.
+`pwsh test/sandbox/screenshots.ps1` takes the installer's pages and 30rock's
+window, in `screenshots/`, the same way.
 
 ## Measuring
 

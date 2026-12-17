@@ -1,8 +1,9 @@
-# What run.ps1 and stop.ps1 share on the host, in PowerShell 7: dot-sourced
-# by each, after its parameters. Copied from srtrelay-sync-frontend's
-# (test/sandbox/host.ps1 in regulad/srtrelay-sync-frontend), without its clock
-# probe, which adapted ChronoTV's (test/sandbox/host.ps1 in regulad/ChronoTV),
-# which found what it says about Windows Sandbox.
+# What run.ps1, screenshots.ps1 and stop.ps1 share on the host, in
+# PowerShell 7: dot-sourced by each, after its parameters. Copied from
+# srtrelay-sync-frontend's (test/sandbox/host.ps1 in
+# regulad/srtrelay-sync-frontend), without its clock probe, which adapted
+# ChronoTV's (test/sandbox/host.ps1 in regulad/ChronoTV), which found what it
+# says about Windows Sandbox.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
