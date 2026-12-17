@@ -42,17 +42,17 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "2026.12.14.0",
-          "product_version": "2026.12.14.0"
+          "file_version": "2026.12.17.0",
+          "product_version": "2026.12.17.0"
         },
         "info": {
           "0409": {
             "FileDescription": "30rock",
-            "FileVersion": "2026.12.14",
+            "FileVersion": "2026.12.17",
             "LegalCopyright": "Parker Wahle, AGPL-3.0-or-later",
             "OriginalFilename": "30rock.exe",
             "ProductName": "30rock",
-            "ProductVersion": "2026.12.14"
+            "ProductVersion": "2026.12.17"
           }
         }
       }
