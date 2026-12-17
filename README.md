@@ -43,14 +43,16 @@ vMix tasks too.
 
 ## Using it
 
-30rock runs in the tray: click its icon to open its window.
+30rock opens its window as it starts, and runs in the tray once you close
+it: click its icon to open the window again.
 
 1. Enter the ID of the Deadlock match that vMix's replays show, and press
-   Start/Restart, which saves it and starts following the match. With a
-   match saved, 30rock starts in the tray and follows it, and opens its
-   window only when you click its icon.
+   Start/Restart, which saves it and starts following the match. 30rock
+   follows a match only once you press it, even with one saved.
 2. The window says how following the match goes, and whether vMix is
-   answering, with its version.
+   answering, with its version: each line is green where all is well, and
+   amber where it isn't.
+3. Stop stops following the match.
 
 To annotate your events, 30rock needs:
 
@@ -134,7 +136,7 @@ event's in and out points have no date, so an event of an earlier day's at
 the same time of day would otherwise take this match's texts. What it reads
 of the broadcast starts about a minute before it starts following, and
 Valve's relay keeps the broadcast's start for only a few minutes, so start
-following before the match does. Start/Restart, or starting 30rock again,
+following before the match does. Start/Restart
 follows the match from that point on, and leaves the events already
 annotated as they are.
 

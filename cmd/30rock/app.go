@@ -31,13 +31,14 @@ const (
 )
 
 // width is the width of the window's controls, which its instructions wrap at.
-const width = 560
+const width = 400
 
 type app struct {
 	mw          *walk.MainWindow
 	tray        *walk.NotifyIcon
 	icons       map[health]*walk.Icon
 	matchEdit   *walk.LineEdit
+	stopButton  *walk.PushButton
 	statusLabel *walk.TextLabel
 	vmixLabel   *walk.TextLabel
 
@@ -60,8 +61,9 @@ type app struct {
 	vmix vmixStatus
 }
 
-// runApp runs the window and the tray until 30rock quits, and ends run as it has started.
-func runApp(show, quit windows.Handle, run *diagnostics.Transaction) error {
+// runApp runs the window and the tray until 30rock quits, and ends run as it has started. start
+// says that it was started with --start, which starts it in the tray.
+func runApp(show, quit windows.Handle, run *diagnostics.Transaction, start bool) error {
 	s, err := settings.Load()
 	if err != nil {
 		slog.Warn("couldn't read the settings, starting from the defaults", "error", err)
@@ -106,12 +108,12 @@ func runApp(show, quit windows.Handle, run *diagnostics.Transaction) error {
 		}
 	}()
 
-	// With a match saved, it starts in the tray, as srtrelay-sync-frontend starts its sources
-	// without showing its window. Without one, it shows the window, where the match is entered.
-	if a.match == 0 {
+	// It follows no match until Start/Restart, as Parker decided: the operator hails it as they
+	// need it. --start, which vMix's starting runs, starts it in the tray; otherwise it shows its
+	// window, where the match is entered.
+	if !start {
 		a.showWindow()
 	}
-	a.follow()
 	a.refresh()
 	slog.Info("started", "match_set", a.match != 0, "window_shown", a.mw.Visible())
 	run.Set("outcome", "started")
@@ -226,33 +228,37 @@ func (a *app) createWindow() error {
 		AssignTo: &a.mw,
 		Title:    title,
 		Icon:     a.icons[idle],
-		MinSize:  Size{Width: width + 40, Height: 360},
-		Size:     Size{Width: width + 80, Height: 420},
+		MinSize:  Size{Width: width + 20, Height: 190},
+		Size:     Size{Width: width + 20, Height: 200},
 		Visible:  false,
-		Layout:   VBox{},
+		// A brush of the window's own color, without which walk lets DefWindowProc answer its
+		// TextLabels' WM_CTLCOLORSTATIC, which draws their text in the window's text color, whatever
+		// SetTextColor set: WindowBase.backgroundEffective climbs the parents for a brush, and the
+		// MainWindow has none.
+		Background: SystemColorBrush{Color: walk.SysColorBtnFace},
+		Layout:     VBox{},
 		Children: []Widget{
 			// A TextLabel, which walk sizes by its text's height at its width: a Label of several
 			// lines is sized too short, and clipped. Its MinSize lets it wrap at the window's width:
 			// without one, walk keeps it as wide as its widest line.
-			TextLabel{MinSize: Size{Width: width}, Text: "Enter the ID of the Deadlock match that vMix's replays show, " +
-				"and press Start/Restart, which saves it and follows the match from its broadcast. 30rock writes " +
-				"in angle 1 of the events you mark in Replay what the match did between their in and " +
-				"out points. The lines below say how following the match goes, and whether vMix's API is answering."},
+			TextLabel{MinSize: Size{Width: width}, Text: "Enter the custom game's match ID. 30rock writes what the " +
+				"match did into angle 1 of the events you mark in Replay."},
 			Composite{
 				Layout: HBox{MarginsZero: true},
 				Children: []Widget{
 					Label{Text: "Match ID"},
 					LineEdit{AssignTo: &a.matchEdit, Text: matchText, CueBanner: "154493121",
-						MinSize: Size{Width: 160}, MaxSize: Size{Width: 160}},
+						MinSize: Size{Width: 120}, MaxSize: Size{Width: 120}},
 					PushButton{Text: "Start/Restart", OnClicked: a.restart},
+					PushButton{AssignTo: &a.stopButton, Text: "Stop", Enabled: false, OnClicked: a.stop},
 					HSpacer{},
 				},
 			},
 			Composite{
 				Layout: Grid{Columns: 2, MarginsZero: true},
 				Children: []Widget{
-					Label{Text: "Match"}, TextLabel{AssignTo: &a.statusLabel, MinSize: Size{Width: 380}},
-					Label{Text: "vMix"}, TextLabel{AssignTo: &a.vmixLabel, MinSize: Size{Width: 380}},
+					Label{Text: "Match"}, TextLabel{AssignTo: &a.statusLabel, MinSize: Size{Width: width - 50}},
+					Label{Text: "vMix"}, TextLabel{AssignTo: &a.vmixLabel, MinSize: Size{Width: width - 50}},
 				},
 			},
 			VSpacer{},
@@ -380,35 +386,65 @@ func (a *app) restart() {
 	a.refresh()
 }
 
+// stop stops following the match, which Start/Restart follows again from the start.
+func (a *app) stop() {
+	if a.annotator == nil {
+		return
+	}
+	slog.Info("stopping following the match")
+	a.stopFollowing()
+	a.refresh()
+}
+
 // refresh shows the status, in the window and the tray.
 func (a *app) refresh() {
 	a.mu.Lock()
 	v := a.vmix
 	a.mu.Unlock()
-	vmixText, vmixOK := vmixLine(v)
-	a.vmixLabel.SetText(vmixText)
 	var f followStatus
 	if a.annotator != nil {
 		f.Status = a.annotator.Status()
+		f.following = true
 	}
 	_, f.slide = a.pipe.SlideAt(time.Now())
-	line, h := summarize(a.match, vmixOK, f)
-	a.statusLabel.SetText(line)
-	a.setHealth(h, line)
-	now := wellness{vmix: vmixOK, vmixAsked: v.asked, health: h, stage: f.Stage, slide: f.slide,
-		replay: f.ReplayErr == nil, writes: f.WriteErr == nil, lagging: f.Lagging}
+	vmixText, vmixHealth := vmixLine(v, f)
+	setLine(a.vmixLabel, vmixText, vmixHealth)
+	matchText, matchHealth := matchLine(a.match, f)
+	setLine(a.statusLabel, matchText, matchHealth)
+	trayText, h := tray(matchText, matchHealth, vmixText, vmixHealth)
+	a.setHealth(h, trayText)
+	if a.stopButton.Enabled() != f.following {
+		a.stopButton.SetEnabled(f.following)
+	}
+	now := wellness{vmix: vmixHealth == following, vmixAsked: v.asked, health: h, following: f.following,
+		stage: f.Stage, slide: f.slide, replay: f.ReplayErr == nil, writes: f.WriteErr == nil, lagging: f.Lagging}
 	if a.logged == nil || *a.logged != now {
 		a.logged = &now
-		slog.Info("status", "vmix_ok", vmixOK, "vmix_asked", v.asked, "health", int(h), "stage", int(f.Stage),
-			"slide", f.slide, "replay_ok", now.replay, "writes_ok", now.writes, "lagging", f.Lagging)
+		slog.Info("status", "vmix_ok", now.vmix, "vmix_asked", v.asked, "health", int(h), "following", f.following,
+			"stage", int(f.Stage), "slide", f.slide, "replay_ok", now.replay, "writes_ok", now.writes, "lagging", f.Lagging)
+	}
+}
+
+// setLine shows a status line in the color of its health, repainting it only where either changed.
+// A TextLabel draws its text in a static control of its own, whose WM_CTLCOLORSTATIC gives it the
+// label's color (the window's Background says why that takes), but SetTextColor invalidates only
+// the label's window, so the static control is redrawn with it.
+func setLine(l *walk.TextLabel, text string, h health) {
+	if c := lineColors[h]; l.TextColor() != c {
+		l.SetTextColor(c)
+		win.RedrawWindow(l.Handle(), nil, 0, win.RDW_INVALIDATE|win.RDW_ERASE|win.RDW_ALLCHILDREN)
+	}
+	if l.Text() != text {
+		l.SetText(text)
 	}
 }
 
 // wellness is how 30rock is, which the log says as it changes: whether vMix is well, and whether
-// its API has been asked yet, and how following the match goes.
+// its API has been asked yet, and whether it follows a match and how that goes.
 type wellness struct {
 	vmix, vmixAsked                bool
 	health                         health
+	following                      bool
 	stage                          annotate.Stage
 	slide, replay, writes, lagging bool
 }

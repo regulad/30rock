@@ -158,7 +158,7 @@ func run(start bool) error {
 	// crash or a killed process included.
 	run := diagnostics.Begin("run", "app.run")
 	run.Set("crashed_before", crashed)
-	err = runApp(show, quit, run)
+	err = runApp(show, quit, run, start)
 	run.End(diagnostics.InternalError)
 	return err
 }

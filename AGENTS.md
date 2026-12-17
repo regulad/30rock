@@ -408,15 +408,19 @@ checked again before code relies on them.
   - `internal/files` writes a file whole, through a file beside it.
   - `internal/diagnostics` reports to Sentry (Diagnostics, below).
 - **The window is minimal,** as Parker decided: a field for the match's ID,
-  a Start/Restart button that saves it, and vMix's connection status, under
-  a line that says how following the match goes. It shows both every
-  500 ms from what a goroutine asking vMix's API every 5 s, and the
-  annotator, last got, so the window's thread never waits on either. With a
-  match saved, 30rock starts in the tray and follows it; without one, it
-  opens its window. Start/Restart follows the match again from the start.
-  30rock keeps each match's broadcast URL while it runs, so that following
-  a match again spectates it no more. The field is a `LineEdit` read as a
-  `uint64`, since a `NumberEdit` holds a `float64`.
+  Start/Restart, which saves it and follows the match from the start, and
+  Stop, over two lines, which say nothing of each other: how following the
+  match goes, and vMix's connection status (`status.go`). Each line is green
+  where it's well and amber where it's in trouble (`health`): vMix's always
+  has a color, and the match's has one from Start/Restart on. It shows both
+  every 500 ms from what a goroutine asking vMix's API every 5 s, and the
+  annotator, last got, so the window's thread never waits on either.
+- **30rock follows no match until Start/Restart,** as Parker decided, even
+  with one saved, since the operator hails it as they need it, as
+  srtrelay-sync-frontend's. It opens its window as it starts, or starts in
+  the tray with `--start`. 30rock keeps each match's broadcast URL while it
+  runs, so that following a match again spectates it no more. The field is
+  a `LineEdit` read as a `uint64`, since a `NumberEdit` holds a `float64`.
 - **Two tests are opt-in,** since they read what CI lacks: with
   `_30ROCK_RECORDING` naming a recording of `record-live.ps1`'s,
   `internal/match` holds its relay clock to `relay-clock.ps1`'s and its game
@@ -475,6 +479,11 @@ checked again before code relies on them.
   - A walk `Label` of several lines is clipped, so the instructions and
     the two status lines are each a `TextLabel`, which is never narrower
     than its widest line unless its `MinSize` sets a width.
+  - A `TextLabel`'s text color takes only under a window with a
+    background: walk answers its static control's `WM_CTLCOLORSTATIC` only
+    where the label or one of its parents has a brush, and otherwise leaves
+    it to `DefWindowProc`, which draws the text black. So the `MainWindow`'s
+    `Background` is the system's button face, which it showed without one.
 
 ## Diagnostics
 
@@ -513,14 +522,15 @@ The installer's own diagnostics are under The installer, below.
   the run before crashed, whether a match is set (never which), and whether
   30rock showed its window.
 - **Following a match is a transaction too:** `follow` (`match.follow`),
-  from each start of following to its stop, at Start/Restart or as 30rock
-  quits. It holds only counts and flags (`stopFollowing`). They say whether
-  the broadcast's URL was known at the start and had at the end, and how
-  often spectating failed; how often the relay answered, and its `tps`;
-  each query's streams and rows, and whether the broadcast ended; whether
-  the pipe gave a slide; and how many events were annotated, and texts
-  written and failed. Its status is `failed_precondition` where it never
-  had the URL, and `internal_error` where a panic stopped any of its work.
+  from each start of following to its stop, at Start/Restart, at Stop or as
+  30rock quits. It holds only counts and flags (`stopFollowing`). They say
+  whether the broadcast's URL was known at the start and had at the end,
+  and how often spectating failed; how often the relay answered, and its
+  `tps`; each query's streams and rows, and whether the broadcast ended;
+  whether the pipe gave a slide; and how many events were annotated, and
+  texts written and failed. Its status is `failed_precondition` where it
+  never had the URL, and `internal_error` where a panic stopped any of its
+  work.
 <!-- LTeX: rules-=UPPERCASE_SENTENCE_START -->
 - **The end of Windows' session ends the run:** Windows sends
   `WM_ENDSESSION` to 30rock's window as the session ends, and Restart

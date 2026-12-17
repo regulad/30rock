@@ -1,3 +1,4 @@
+ALLCHILDREN
 Archmother
 beamdump
 checkboxes
@@ -23,6 +24,7 @@ NOMOVE
 NOSIZE
 Pty
 rcv
+RDW
 rustfmt
 SHOWNORMAL
 srtrelay
